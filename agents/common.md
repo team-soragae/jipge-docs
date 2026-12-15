@@ -81,10 +81,36 @@
 | 마이그레이션 | backend: Flyway(`jipge_back`), ai: Alembic(`jipge_ai`) | 각 레포 |
 | 버전 변경 | 위 버전을 바꾸려면 배포 담당(혜빈)과 먼저 협의한다 | `VERSIONS.md` |
 
-## 4. Git 공통 규칙
+## 4. 작업 시작 절차 (Project 이슈 기준)
+
+WBS v2.0의 작업 144개가 이미 Issue로 만들어져 GitHub Project [「[집게] 주거 AI 에이전트」](https://github.com/orgs/team-soragae/projects/1)에 등록되어 있다. **새 Issue를 만들지 않고 이미 있는 Issue를 가져와서 작업한다.**
+
+- WBS 대분류(기획·설계, 공통·인프라, 회원·인증 등 11개)는 jipge-docs의 상위 Issue이고, 실제 작업은 각 레포의 하위 Issue(Sub-issue)다.
+- 각 Issue에는 담당자, Priority, Part, Start date·Target date, Iteration(스프린트)이 이미 들어 있다.
+
+1. **Issue 찾기**: 작업할 레포에서 해당 작업의 Issue를 찾는다.
+   ```bash
+   gh issue list -R team-soragae/<레포> --search "<작업명 키워드>" --state open
+   gh issue view <번호> -R team-soragae/<레포>
+   ```
+   사람이 작업 내용만 말하고 Issue 번호를 주지 않았으면, 찾은 Issue 번호와 제목을 먼저 보여 주고 맞는지 확인받는다.
+2. **없을 때만 새로 만든다**: 정말 해당 Issue가 없으면 사람에게 확인받은 뒤, 레포의 Issue 템플릿(`[FEAT]`/`[BUG]`/`[TASK]`)으로 만들고 Project에 추가한다. 관련 WBS 상위 Issue가 있으면 Sub-issue로 연결한다.
+3. **상태 변경**: 작업을 시작하면 Project Status를 `In progress`로 바꾼다. 담당자가 비어 있으면 작업자를 지정한다. (에이전트는 사람이 요청할 때만 바꾼다.)
+4. **브랜치**: 그 Issue가 있는 레포에서, 그 Issue 번호로 브랜치를 만든다. 레포의 기본 브랜치(`dev` 또는 `main`) 최신 상태에서 분기한다.
+   ```bash
+   git switch dev && git pull --ff-only origin dev
+   git switch -c feat/<Issue번호>-<짧은-설명>
+   ```
+5. **PR**: 본문에 `Closes #<Issue번호>`를 적는다. 한 Issue를 여러 PR로 나누면 마지막 PR에만 `Closes`, 나머지는 `Refs #<번호>`. PR을 올리면 Status를 `In review`로 바꾼다.
+6. **완료**: 머지되면 Issue가 닫힌다. Status가 자동으로 `Done`이 되지 않으면 직접 바꾼다.
+
+- Issue의 날짜·Iteration·Priority를 바꿔야 하면(일정 지연 등) 사람에게 먼저 알리고, WBS 문서(`planning/집게-WBS-v2.0.md`)도 같이 고친다.
+- 진행 상태는 Project 필드로 관리한다. Issue·PR 본문에 상태를 중복해서 적지 않는다.
+
+## 5. Git 공통 규칙
 
 - 공용 브랜치(`main`, `dev`)에 직접 push하지 않는다. 룰셋으로 막혀 있다. 작업 브랜치 → PR로 병합한다.
-- 브랜치 이름: `<type>/<이슈번호>-<짧은-설명>` (영문 소문자·하이픈). 이슈 번호는 그 레포 기준. 예: `feat/12-agent-intent-routing`
+- 브랜치 이름: `<type>/<이슈번호>-<짧은-설명>` (영문 소문자·하이픈). 이슈 번호는 4절에서 찾은 그 레포의 Issue 번호. 예: `feat/12-agent-intent-routing`
 - 커밋·PR 제목: `<type>(<scope>): <subject>` (Conventional Commits). 한국어 가능, 72자 이내, 마침표 없음.
   - type: `feat` `fix` `refactor` `docs` `test` `style` `perf` `build` `ci` `chore` `revert`
   - 호환성이 깨지는 변경은 `feat(api)!:`처럼 `!`를 붙이고 PR에 영향을 적는다.
@@ -94,7 +120,7 @@
 - 커밋 메시지·PR·이슈에 AI 작성 표시를 넣지 않는다. `Co-Authored-By: Claude ...` 줄, `🤖 Generated with Claude Code` 같은 문구를 모두 빼고, 도구가 기본으로 넣으려 해도 지운다.
 - 레포 간 인터페이스(API, SSE 이벤트, 카드, 에러 응답)를 바꿀 때는 jipge-docs 명세를 먼저 고치고 사용하는 쪽 담당자와 협의한다.
 
-## 5. 보안·개인정보
+## 6. 보안·개인정보
 
 - **모든 레포가 Public이다.** 실제 개인정보, 등기부 원본, 실명·주소, API Key, 토큰, 비밀번호, 운영 DB 덤프를 코드·테스트·문서·이슈·PR·로그에 넣지 않는다.
 - 비밀값은 `.env`에만 둔다. `.env`는 커밋하지 않고, `.env.example`에는 변수 이름과 가상 값만 적는다.
@@ -102,7 +128,7 @@
 - 로그에 사용자 입력 원문, 소득·자산, OCR 원문, 토큰을 남기지 않는다.
 - 비밀값이 커밋되면 즉시 사람에게 알린다. 커밋 삭제만으로는 해결되지 않고 키를 폐기·재발급해야 한다.
 
-## 6. AI 에이전트 작업 방식
+## 7. AI 에이전트 작업 방식
 
 - 답변과 문서는 한국어로 쓴다. 코드 식별자는 영문.
 - **커밋, push, PR 생성, 이슈·Project·룰셋 변경은 사람이 요청할 때만 한다.**
