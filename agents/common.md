@@ -46,14 +46,14 @@
 - Spring이 JWT를 HttpOnly 쿠키로 발급하고, FastAPI는 Spring의 JWKS로 직접 검증한다.
 - AI 답변은 FastAPI가 SSE로 브라우저와 직접 연결한다. 이벤트는 `status`, `token`, `card`, `done`, `error` 5종(D-34).
 - FastAPI는 회원·대화 데이터를 DB에서 직접 읽지 않고 Spring 내부 API(`/internal/v1`)로 읽고 쓴다.
-- 결과 카드는 Tool 결과를 그대로 렌더링하고, LLM은 설명만 쓴다(D-34, NFR-014).
+- 결과 카드는 저장된 Tool 원본에서 결정적으로 생성한 Card DTO를 렌더링한다. Card DTO의 수치·판정은 원본과 일치하고 개인정보·내부 전용 필드는 제외할 수 있으며, LLM은 설명만 쓴다(D-34, NFR-014·031).
 
 ## 2. 기준 문서와 ID
 
 설계 문서는 jipge-docs에 있다. 문서끼리 다르면 위의 것을 따르고, 어긋난 곳을 사람에게 알린다.
 
-1. `requirements/집게-요구사항-정의서-v2.0.md` — 최상위 기준, 결정 로그 D-01~D-45
-2. `requirements/집게-정책정의서-v2.0.md` — 기능 동작 규칙, 권한, 예외 처리 문구
+1. `requirements/집게-요구사항-정의서-v2.1.md` — 최상위 기준, 결정 로그 D-01~D-45
+2. `requirements/집게-정책정의서-v2.1.md` — 기능 동작 규칙, 권한, 예외 처리 문구
    - `design/집게-API-명세서-v2.0.md`, `design/집게-테이블-정의서-v2.0.md` — 요청·응답 형식과 테이블은 이 두 문서를 따른다
 3. `planning/집게-WBS-v2.0.md` — 일정, 담당
 4. `architecture/집게-개발환경-v2.0.md` — 기술 스택, 실행 방법
