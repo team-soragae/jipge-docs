@@ -1,6 +1,6 @@
-# 집게 API 명세서 v2.0 (최종 초안)
+# 집게 API 명세서 v2.1 (최종 초안)
 
-> 📝 **API 명세서 v2.0 최종 초안** · 2026-12-15 · 현식 안(12/15)을 기본으로 요구사항 v2.0(D-08 요청 경로, D-34 SSE 이벤트)·정책정의서 v2.0(예외 문구)에 맞췄다. 테이블은 테이블 정의서 v2.0을 본다.
+> 📝 **API 명세서 v2.1 최종 초안** · 2026-12-18 · 현식 안(12/15)을 기본으로 요구사항 v2.0(D-08 요청 경로, D-34 SSE 이벤트)·정책정의서 v2.0(예외 문구)에 맞췄다. 테이블은 테이블 정의서 v2.1을 본다. v2.1은 jipge-backend 구현(#8 구글 로그인, #9 JWT 세션)에 맞춰 인증·로그아웃·오류 코드를 고쳤다(맨 아래 변경 이력).
 
 ### 현식 안에서 바꾼 것
 
@@ -24,8 +24,10 @@
 | 항목 | 규칙 |
 | --- | --- |
 | 경로 | 단일 도메인. Nginx가 `/api` → Spring, `/ai` → FastAPI로 나눈다. `/internal`은 외부에 열지 않는다(D-08) |
-| 회원 인증 | `__Host-session` HttpOnly 쿠키 = Spring이 발급한 JWT(RS256, 30분). FastAPI는 `/internal/v1/jwks`로 서명을 검증한다. 만료되면 `POST /api/v1/auth/refresh` |
-| 리프레시 | `__Secure-refresh` HttpOnly 쿠키(Path=/api/v1/auth, 14일, Valkey 저장, 사용할 때마다 회전) |
+| 회원 인증 | `__Host-session` HttpOnly 쿠키 = Spring이 발급한 JWT(RS256, 30분). 쿠키는 기기 세션이 끝날 때까지 유지하므로 만료된 JWT도 전송될 수 있다. 만료되면 `POST /api/v1/auth/refresh` |
+| JWT 검증 | FastAPI는 `/internal/v1/jwks` 공개키로 서명을 검증한다. 헤더 `typ` = `session+jwt`, `iss` = `jipge-backend`, `aud` = `jipge`, 클레임 `sub`(회원 ID)·`sid`(기기 세션 ID)·`role`·`status`·`jti`. 로그아웃 여부는 Valkey `EXISTS auth:session:{sid}`로 확인한다(차단 목록 없음). 만료·서명 오류·세션 없음은 401 `SESSION_EXPIRED`이며 비회원으로 처리하지 않는다 |
+| 리프레시 | `__Secure-refresh` HttpOnly 쿠키(Path=/api/v1/auth, 14일, Valkey 기기 세션에 저장, 사용할 때마다 회전) |
+| 기기 세션 | 로그인마다 기기 세션 1개(`auth:session:{sid}`). 재발급해도 로그인 후 최대 30일, 회원당 5개(넘으면 가장 오래 쓰지 않은 세션 삭제). 회전 직후 30초 안에 다시 온 직전 리프레시 토큰은 받아 주고, 그 뒤 재사용은 탈취로 보고 세션을 지운다. 세 값은 설정값이다 |
 | 비회원 | `__Host-guest` HttpOnly 쿠키(24시간) = 비회원 ID(`g_` + ULID). 비회원의 대화·카드·결과는 Valkey에 24시간 저장하고, 로그인하면 Spring이 DB로 옮긴다 |
 | CSRF | POST·PUT·PATCH·DELETE는 `X-CSRF-Token` 헤더 = `XSRF-TOKEN` 쿠키 값. Spring·FastAPI 모두 검사 |
 | 로컬 개발 | HTTP에서는 쿠키 접두어(`__Host-`, `__Secure-`) 없이 같은 이름 사용(설정값) |
@@ -44,9 +46,9 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | /api/v1/auth/csrf | CSRF 토큰 쿠키 발급 | 누구나 | - | 204, `Set-Cookie: XSRF-TOKEN` | NFR-002 |
 | GET | /api/v1/auth/oauth2/google | 구글 로그인 시작 | 누구나 | `?returnTo=/경로` | 302 → 구글 | REQ-002 |
-| GET | /api/v1/auth/oauth2/callback/google | 구글 콜백. 처음이면 PENDING 회원 생성, 쿠키 발급, 게스트 대화 이전 | 누구나 | 구글이 붙이는 code, state | 302 → PENDING이면 `/consent`, 아니면 returnTo(없으면 `/`). 취소 시 `/login?error=OAUTH_CANCELED` | REQ-001, 002, 016 |
-| POST | /api/v1/auth/refresh | 세션 JWT 재발급(리프레시 회전) | 리프레시 쿠키 | - | 204, 새 쿠키 | D-08 |
-| POST | /api/v1/auth/logout | 쿠키 삭제, JWT 차단 목록 등록, 리프레시 폐기 | 회원 | - | 204 | REQ-004 |
+| GET | /api/v1/auth/oauth2/callback/google | 구글 콜백. 처음이면 PENDING 회원 생성, 쿠키 발급, 게스트 대화 이전 | 누구나 | 구글이 붙이는 code, state | 302 → PENDING이면 `/consent`, 아니면 returnTo(없으면 `/`). 취소 시 `/login?error=OAUTH_CANCELED`, 실패 시 `/login?error=OAUTH_FAILED`. 메인이 아닌 returnTo는 `/consent`·`/login`에 `&returnTo=`로 붙인다 | REQ-001, 002, 016 |
+| POST | /api/v1/auth/refresh | 세션 JWT 재발급(리프레시 회전) | 리프레시 쿠키 | - | 204, 새 쿠키 / 401 SESSION_EXPIRED(인증 쿠키 삭제) | D-08 |
+| POST | /api/v1/auth/logout | 쿠키 삭제, 기기 세션 삭제(그 세션의 JWT·리프레시 즉시 무효) | 누구나(이미 로그아웃·만료여도 204) | - | 204 | REQ-004 |
 | POST | /api/v1/guest | 비회원 세션 시작(이미 있으면 그대로 반환) | 누구나 | - | 201 `{ questionLimit, questionsUsed, expiresAt }`, `Set-Cookie: __Host-guest` | REQ-016 |
 | GET | /api/v1/guest | 남은 질문 수 | 비회원 | - | 200 `{ questionLimit, questionsUsed, expiresAt }` | NFR-008 |
 | GET | /api/v1/terms | 최신 약관 목록 | 누구나 | - | 200 `[{ id, type, version, required, contentUrl }]` | REQ-061 |
@@ -112,9 +114,9 @@
 | --- | --- | --- |
 | status | `{ phase, message }` | 진행 상태. phase: STARTED, PLANNING, TOOL_RUNNING, WRITING. 장시간 작업은 3초 안에 첫 status(NFR-006) |
 | token | `{ text }` | 답변 글자 조각 |
-| card | `{ componentId, type, resultId, schemaVersion, props, supersedes }` | 카드. 결과 카드는 Tool 결과 그대로(NFR-014) |
+| card | `{ componentId, type, resultId, schemaVersion, props, supersedes, fallbackText }` | 카드. 결과 카드는 Tool 결과 그대로(NFR-014). `fallbackText`는 Card Adapter가 템플릿으로 만든 500자 이내 요약이며 입력 카드도 채운다(`null` 없음) |
 | done | `{ assistantMessageId, stateVersion }` | 턴 완료 |
-| error | `{ code, detail, retryable, partial }` | 실패. 완료된 카드는 유지(NFR-007) |
+| error | `{ code, detail, retryable, partial }` | 실패. 완료된 카드는 유지(NFR-007). `partial`은 boolean으로, 이 턴의 카드·부분 답변이 저장됐는지 |
 
 이벤트 id는 Valkey Streams 항목 ID다. 보관 기간(10분) 안이면 `Last-Event-ID` 이후 이벤트를 중복 없이 다시 보낸다.
 
@@ -145,12 +147,15 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 
 | 메서드 | 경로 | 호출하는 쪽 | 인증 | 시간 제한·재시도 | 요청 | 응답 |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | /internal/v1/jwks | FastAPI(API·작업자) | 없음(내부망) | 2초 · 시작 시 3번, 10분 캐시 | - | 200 JWK Set |
+| GET | /internal/v1/jwks | FastAPI(API·작업자) | 없음(내부망) | 2초 · 시작 시 3번, 10분 캐시. 모르는 `kid`면 한 번 다시 조회 | - | 200 JWK Set |
 | POST | /internal/v1/conversations/{id}/turns | FastAPI 턴 API | 서비스 토큰(ai-api) + 사용자 JWT 또는 게스트 ID | 3초 · 없음(clientMessageId로 멱등) | `{ clientMessageId, input }` | 201 `{ turnId, userMessageId, turnToken, subject, profile, stateVersion, state, recentMessages }` / 409 / 429 |
-| POST | /internal/v1/turns/{turnId}/complete | FastAPI 작업자 | 서비스 토큰(ai-worker) + 턴 토큰 | 5초 · 3번(1·2·4초), 실패 시 outbox | `{ assistantMessage, components[], results[], supersedes[], baseStateVersion, state, trace, timings }` | 200 `{ assistantMessageId, stateVersion }` / 409 STATE_VERSION_CONFLICT |
-| POST | /internal/v1/turns/{turnId}/fail | FastAPI 작업자 | 서비스 토큰(ai-worker) + 턴 토큰 | 3초 · 3번 | `{ code, retryable, partialText?, components[], trace }` | 200 |
+| POST | /internal/v1/turns/{turnId}/complete | FastAPI 작업자 | 서비스 토큰(ai-worker) + 턴 토큰 | 5초 · 3번(1·2·4초), 실패 시 outbox | `{ assistantMessage, components[], results[], supersedes[], baseStateVersion, state, stateSchemaVersion, trace, timings }` | 200 `{ assistantMessageId, stateVersion }` / 409 STATE_VERSION_CONFLICT / 422 VALIDATION_FAILED(`state` 검사 실패) |
+| POST | /internal/v1/turns/{turnId}/fail | FastAPI 작업자 | 서비스 토큰(ai-worker) + 턴 토큰 | 3초 · 3번 | `{ code, retryable, partialText?, components[], results[], trace }` | 200 |
 | POST | /internal/v1/runs/complete | FastAPI 작업자 | 서비스 토큰(ai-worker) + 실행 토큰 | 5초 · 3번 | `{ subject, results[], riskAnalysis?, conversationId?, components[] }` | 201 `{ resultIds[] }` |
 | GET | /internal/v1/members/{id}/profile | FastAPI(탭 실행 기본값) | 서비스 토큰(ai-api) | 2초 · 1번 | - | 200 프로필(소득·자산 포함, 판정용) |
+| GET | /internal/v1/results/{resultId}?memberId= | FastAPI 작업자(보고서 질문, `contract_get_report`) | 서비스 토큰(ai-worker) | 1번(시간 제한 미정) | - | 200 `analysis_results.output`(이름 마스킹 보고서) / 404(없거나 본인 결과가 아님). 위험분석 보고서 조회 전용이며 회원만 대상이다 |
+
+내부 보고의 `components[]`는 SSE `card`와 같은 필드(`fallbackText` 포함)다. 완료 보고의 `state`는 Spring이 형식(JSON 객체), 최상위 키(`conditions`·`shownResults`·`pendingQuestion`·`summary`·`profileSaveAsked`), 크기(32KB 이하), `stateSchemaVersion`(정수)만 검사한다. 안쪽 필드는 FastAPI가 책임지며, 검사에 실패하면 422 `VALIDATION_FAILED`로 응답하고 재시도하지 않는다(FastAPI는 그 턴을 실패 보고로 끝낸다). 실패 보고의 `results[]`는 이미 보낸 결과 카드가 가리키는 결과이며 `components[]`와 한 트랜잭션으로 저장한다. 회원 `state`의 소득·자산(`conditions.income.*`·`conditions.asset.*`)은 Spring이 암호화해 저장하고 FastAPI와는 평문으로 주고받는다(상태 설계서 v1.0 2·3.3·6.3절).
 
 턴 완료·실행 완료를 받으면 Spring이 회원은 DB에, 비회원은 Valkey에 저장한다(저장소 인터페이스 하나, 구현 둘). 조회 API(대화 기록, 결과 상세)도 같은 방식으로 나뉜다.
 
@@ -164,7 +169,8 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | --- | --- | --- | --- |
 | OAUTH_CANCELED | 302 리다이렉트 | 구글 로그인 취소 | 로그인을 취소했어요. |
 | OAUTH_FAILED | 302 리다이렉트 | 구글 인증 실패 | 로그인하지 못했어요. 잠시 후 다시 시도해주세요. |
-| SESSION_EXPIRED | 401 | 세션·리프레시 모두 만료 | 로그인 후 이용할 수 있습니다. |
+| BAD_REQUEST | 400 | 형식이 잘못된 요청(본문을 읽을 수 없음 등) | 요청을 처리할 수 없습니다. |
+| SESSION_EXPIRED | 401 | 세션 JWT 만료·무효(로그아웃한 세션 포함), 리프레시 만료·폐기·재사용 감지 | 로그인 후 이용할 수 있습니다. |
 | LOGIN_REQUIRED | 401 | 비회원이 회원 기능(핀, 목록, 프로필, 위험분석) 호출 | 로그인 후 이용할 수 있습니다. |
 | CSRF_INVALID | 403 | CSRF 토큰 없음·불일치 | 요청을 처리할 수 없습니다. 새로고침 후 다시 시도해주세요. |
 | TERMS_REQUIRED | 403 | PENDING 회원이 동의 외 기능 호출 | 필수 항목에 동의해야 가입할 수 있어요. |
@@ -172,6 +178,7 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | SENSITIVE_CONSENT_REQUIRED | 403 | 동의 없이 소득·자산 저장 | 동의해야 소득·자산 정보를 저장할 수 있어요. |
 | FORBIDDEN_RESOURCE | 403 | 다른 사람의 대화·결과·핀·이력 접근 | 접근 권한이 없습니다. |
 | NOT_FOUND | 404 | 없는 대화·카드·보고서 | 요청한 정보를 찾을 수 없습니다. |
+| METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드 | 지원하지 않는 요청입니다. |
 | TURN_IN_PROGRESS | 409 | 같은 대화에서 턴 실행 중 | 이전 답변이 끝난 뒤 다시 보내주세요. |
 | STATE_VERSION_CONFLICT | 409 | 조건 동시 변경(expectedStateVersion 불일치) | 조건이 방금 바뀌었어요. 최신 조건으로 다시 보여드릴게요. |
 | PROFILE_VERSION_CONFLICT | 409 | 프로필 동시 수정 | 프로필이 방금 바뀌었어요. 다시 불러올게요. |
@@ -185,8 +192,9 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | REQUIRED_FIELDS_MISSING | 422 | 발급일·주소·소유자 없이 분석 요청 | 필수 항목을 입력하면 분석할 수 있어요. |
 | OUT_OF_SERVICE_AREA | 422 | 서울 밖 직장 주소 | 현재는 서울 지역만 지원해요. |
 | QUOTA_EXCEEDED | 429 | 비회원 세션 10회·IP 하루 30회, 회원 하루 50회 초과(`Retry-After`) | 비회원: 비회원은 질문을 10회까지 할 수 있어요. 로그인 후 계속 이용해주세요. / 회원: 오늘 질문 가능 횟수를 모두 사용했어요. 내일 다시 이용해주세요. |
+| INTERNAL_ERROR | 500 | 처리하지 못한 서버 오류 | 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요. |
 | RISK_ANALYSIS_FAILED | 500 | 위험분석 실패(원본 삭제) | 분석을 완료하지 못했습니다. 잠시 후 다시 시도해주세요. |
-| UPSTREAM_UNAVAILABLE | 503 | LLM·외부 API·Spring 응답 없음, 저장 데이터도 없음 | 지금은 이 정보를 가져올 수 없어요. 잠시 후 다시 시도해주세요. |
+| UPSTREAM_UNAVAILABLE | 503 | LLM·외부 API·Spring·DB·Valkey 응답 없음, 저장 데이터도 없음 | 지금은 이 정보를 가져올 수 없어요. 잠시 후 다시 시도해주세요. |
 | TIMEOUT | 504 (SSE error) | AI 작업 120초 초과 | 처리 시간이 길어져 작업을 멈췄어요. 다시 시도해주세요. |
 | AI_FAILED | 502 (SSE error) | AI 응답 실패 | 답변을 가져오지 못했습니다. 잠시 후 다시 시도해주세요. |
 
@@ -243,3 +251,12 @@ sequenceDiagram
 | S09 지원정책 | POST /ai/v1/tools/judge_eligibility/runs, compare_housing_cost |
 | S10 지역추천 | POST /ai/v1/tools/recommend_regions/runs |
 | S11 마이페이지 | GET /api/v1/me, /api/v1/me/profile, /api/v1/me/pins, DELETE /api/v1/me, POST /api/v1/auth/logout |
+
+---
+
+## 변경 이력
+
+| 변경일 | 버전 | 변경 내용 | 작성자 / 승인자 |
+| --- | --- | --- | --- |
+| 2026-12-15 | v2.0 | 최종 초안. 현식 안(12/15)을 요구사항 v2.0·정책정의서 v2.0에 맞춤 | 현식·용현 / 미승인 |
+| 2026-12-18 | v2.1 | jipge-backend 구현 반영. 로그아웃 JWT 차단 목록을 기기 세션 삭제로 변경, JWT 검증 기준(`typ`·`iss`·`aud`·`sid`, `EXISTS auth:session:{sid}`)과 기기 세션 정책(최대 30일, 회원당 5개, 재사용 유예 30초) 명시, 로그아웃 권한을 누구나로 변경, 로그인 리다이렉트의 `OAUTH_FAILED`·`returnTo` 명시, JWKS `kid` 재조회, 보고서 조회 내부 API(`GET /internal/v1/results/{resultId}?memberId=`, jipge-ai AI-DOC-04) 추가, 오류 코드 `BAD_REQUEST`·`METHOD_NOT_ALLOWED`·`INTERNAL_ERROR` 추가, `UPSTREAM_UNAVAILABLE`에 DB·Valkey 장애 포함. Agent 인터페이스 명세·상태 설계서 v1.0 합의 반영: SSE `card`·내부 보고 `components[]`에 `fallbackText`, `error.partial` boolean, 완료 보고에 `stateSchemaVersion`과 Spring `state` 검사(422), 실패 보고에 `results[]`, 회원 `state` 소득·자산 암호화 저장 | 현식 / 미승인 |
