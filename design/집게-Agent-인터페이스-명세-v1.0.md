@@ -23,16 +23,16 @@
 | 카드와 저장 | 카드는 받자마자 표시. 상세 조회·핀은 `done` 뒤. `error.partial = false`면 "저장되지 않음" | 4.3 |
 | 재연결 | 10분 안이면 `Last-Event-ID` 이후를 다시 받는다. 연결이 끊겨도 작업은 계속된다 | 4.4 |
 | 카드 그리기 | generative UI: Agent가 등록된 카드를 고르고, 결과 카드 데이터는 Card Adapter가 Tool 결과로 채운다. LLM은 설명만 | 6 |
-| 카드 목록 | 입력 카드 4종 + 결과 카드 6종 | 6.2 |
+| 카드 목록 | 입력 카드 4종 + 결과 카드 6종(주거비 비교 카드는 탭 전용) | 6.2 |
 
 | 리뷰어 | 먼저 볼 곳 |
 | --- | --- |
-| 현식 | 3.1 중복 요청·질문 횟수, 4.2 `done` 시점, 6.1 `fallbackText` |
-| 용현 | 4.3 카드 저장 표시, 6 generative UI, 6.2 주거비 카드, 6.3 입력 카드 |
+| 현식 | 6.1 `fallbackText` |
+| 용현 | 4.3 `error.partial`, 6.1 `fallbackText`, 6.3 입력 카드 |
 | 혜빈 | 6.2·6.3 지역추천 카드와 조건 완화 버튼 |
 | 화영 | 6.2·6.3 위험분석 카드 |
 
-남은 결정은 [8절](#8-확인-필요-항목)에 모았다.
+리뷰는 [8.1 합의가 필요한 것](#81-합의가-필요한-것)만 보면 된다. 나머지는 P0 기본값([8.2](#82-p0-기본값))이고 구현하면서 조정한다.
 
 ## 1. 범위와 관련 문서
 
@@ -66,7 +66,7 @@ sequenceDiagram
         S-->>F: JWK Set
     end
     F->>F: ⑤ JWT 또는 게스트 확인 / CSRF
-    F->>V: ⑤ 로그아웃 JWT 차단 목록 확인
+    F->>V: ⑤ 세션 확인 (auth:session:{sid})
     F->>S: ⑥ POST internal turns
     S-->>F: 201 turnToken, profile, state, stateVersion, recentMessages (사용량 검사 포함)
     F->>V: ⑦ 작업 큐 등록
@@ -125,12 +125,14 @@ sequenceDiagram
 | 응답 | 내용 |
 | --- | --- |
 | 202 | `{ turnId, eventsUrl }` |
+| 401 `SESSION_EXPIRED` | 회원 세션이 없음(로그아웃·만료) |
 | 409 `TURN_IN_PROGRESS` | 같은 대화에서 턴 실행 중 |
 | 409 `STATE_VERSION_CONFLICT` | `expectedStateVersion`이 현재 버전과 다름 |
 | 429 `QUOTA_EXCEEDED` | 비회원 세션 10회·IP 하루 30회, 회원 하루 50회 초과(`Retry-After`) |
 
+- 회원은 JWT의 `sid`로 Valkey `auth:session:{sid}`가 있는지 확인하고, 없으면 401 `SESSION_EXPIRED`로 응답한다. 로그아웃 JWT 차단 목록은 쓰지 않는다(현식 리뷰).
 - 사용량 검사, 멱등성, 동시 실행 제한은 Spring 턴 접수(`POST /internal/v1/conversations/{id}/turns`)에서 한다. FastAPI는 Spring의 409·429를 그대로 Problem Details로 돌려준다.
-- [확인] `onboarding`·`action` 입력(카드 제출, 조건 완화 버튼)도 AI 질문 횟수에 넣는지. API 명세상 모든 턴이 사용량 검사를 받으므로 지금은 비회원 10회 안에 카드 조작이 포함된다(현식·용현).
+- [기존] `onboarding`·`action` 입력(카드 제출, 조건 완화 버튼)도 일반 질문과 같이 AI 질문 횟수에 넣는다. API 명세대로 모든 턴이 사용량 검사를 받으며, P0에서는 사용량을 종류별로 나누지 않는다(용현 리뷰).
 - [기존] 같은 `clientMessageId`로 다시 보내면 새 턴을 만들지 않는다(NFR-029).
 - [제안] 이미 접수된 턴이면 처음과 같은 `turnId`·`eventsUrl`로 202를 다시 준다. 사용량도 다시 세지 않는다. React는 재시도와 첫 요청을 구분하지 않고 구독만 다시 하면 된다. 턴이 이미 끝났으면 SSE 재생(10분) 또는 메시지 조회로 결과를 본다.
 
@@ -255,11 +257,12 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 | schemaVersion | int | `props` 형식 버전. 최초 1 | `ui_components.schema_version` |
 | props | object | 카드 데이터. 64KB 상한 | `ui_components.props` |
 | supersedes | string[] | 이 카드 때문에 이전 조건 카드가 되는 `componentId` 목록 | `ui_components.status`, `superseded_by` |
-| fallbackText | string | [제안] 한두 문장 카드 요약. 500자 이내. Card Adapter가 템플릿으로 만든다(LLM 미사용) | `ui_components.fallback_text` |
+| fallbackText | string | [제안] 한두 문장 카드 요약. 500자 이내. Card Adapter가 템플릿으로 만든다(LLM 미사용). 입력 카드도 채운다(`null` 없음) | `ui_components.fallback_text` |
 
 - [기존] 결과 카드는 저장된 Tool 원본(`result_id`)에서 결정적으로 생성한 Card DTO다. 수치·판정은 원본과 100% 같고, 개인정보와 내부 전용 필드는 뺄 수 있다(D-34, REQ-014).
 - [기존] LLM은 카드를 만들거나 고치지 않는다. 답변의 수치·판정은 카드 값과 같아야 한다(NFR-014).
 - [제안] card 이벤트에 `fallbackText`를 추가한다. React는 접근성 라벨과 알 수 없는 카드의 기본 표시에 쓰고, Spring은 `ui_components.fallback_text`에 저장하며 `recentMessages`의 카드 요약으로 쓴다. 기존 필드를 바꾸지 않는 추가라 호환된다. **API 명세 v2.0의 card 형식 변경이 필요하다(현식·용현 협의).**
+- [제안] `ui_components.fallback_text`가 NOT NULL이므로 입력 카드도 `fallbackText`를 채운다. 입력 카드는 type별 고정 문구를 쓴다(예: ConditionInputCard "희망 조건 입력 요청")(현식 리뷰).
 
 ### 6.2 카드 유형
 
@@ -270,21 +273,21 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 | 입력 | ConditionInputCard | 희망 지역, 보증금, 월세, 관리비, 주택 유형, 면적 입력 | - | 소민·용현 | REQ-011·013·023 |
 | 입력 | PolicyInputCard | 정책 판정에 부족한 정보 입력 | - | 용현 | REQ-013·033 |
 | 입력 | ProfileSaveConfirmCard | "프로필에 저장할까요?" 저장할 값 목록 + 예/아니요 | - | 소민·현식 | REQ-015, D-11 |
-| 입력 | RiskReviewCard | 등기부 추출값 확인·수정, "분석 진행" 버튼 | - | 화영 | REQ-041·042 |
-| 결과 | RegionRecommendationCard | 추천 지역, 시세, 통근, 추천 근거, 결과 없음이면 완화 제안 | recommend_regions | 혜빈 | REQ-024~027·029 |
+| 입력 | RiskReviewCard | 등기부 추출값 확인·수정, "분석 진행" 버튼. `props`는 `documentId`·`status`·`expiresAt`만 | - | 화영 | REQ-041·042·045 |
+| 결과 | RegionRecommendationCard | 추천 지역, 관리비 미포함 시세(D-12), 전환율 비교(D-27), 통근, 추천 근거, 결과 없음이면 완화 제안 | recommend_regions | 혜빈 | REQ-024~027·029 |
 | 결과 | PolicyResultCard | 정책별 판정, 조건별 사유, 근거, 지원 전후 주거비 | judge_eligibility | 용현 | REQ-034·035·038 |
 | 결과 | NoticeListCard | 공공임대 공고 목록 | search_notices | 용현 | REQ-028·036 |
 | 결과 | WhatIfResultCard | 가정 조건 재판정 결과 | judge_eligibility (`is_what_if=true`) | 용현 | REQ-037 |
-| 결과 | HousingCostCompareCard | 지원 전후 월 주거비 비교 | compare_housing_cost | 용현 | REQ-038 |
+| 결과 | HousingCostCompareCard | 지원 전후 월 주거비 비교(탭 전용, 채팅에서는 보내지 않음) | compare_housing_cost | 용현 | REQ-038 |
 | 결과 | RiskReportCard | 위험분석 보고서 요약 | analyze_risk | 화영 | REQ-043·044·046 |
 
 - [기존] 등록된 카드 유형만 표시한다(REQ-014).
 - [제안] React 카드 registry 키는 `type + schemaVersion`이다. 알 수 없는 조합은 `props`를 임의로 그리지 않고 `fallbackText`를 기본 카드로 보여 준다.
 - [제안] `schemaVersion`은 필드 삭제, 타입·의미 변경처럼 호환되지 않을 때만 올린다. 필드 추가는 같은 버전에서 하고, 기존 화면은 모르는 필드를 무시한다.
-- [제안] 근거(공고, 법령)와 책임 고지 문구는 해당 결과 카드의 `props`에 넣어 카드와 함께 표시한다(NFR-005).
+- [제안] 근거(공고, 법령)와 책임 고지 문구는 해당 결과 카드의 `props`에 넣어 카드와 함께 표시한다(NFR-005). 카드를 만들지 않는 보고서 질문(`ASK_RISK_REPORT`)은 법령 근거와 고지를 답변 본문에 인용으로 넣는다(OCR·위험분석 설계서 9.4).
 - 각 카드의 `props` 필드는 jipge-ai `docs/tools/<tool>.md`의 "Card DTO" 절에서 도메인 담당이 정한다.
-- [확인] jipge-ai 문서 초안은 카드 type을 `POLICY_ELIGIBILITY`처럼 적었다. 이 표(테이블 정의서) 이름으로 맞출 예정이다(소민).
-- [확인] 채팅 결과의 주거비 비교는 `judge_eligibility` 결과(PolicyResultCard)에 포함된다(D-33). HousingCostCompareCard는 탭 실행(`compare_housing_cost`)에서만 쓰는지, 채팅에서도 따로 보낼지(용현).
+- jipge-ai 문서의 카드 type은 이 표 이름으로 맞췄다(team-soragae/jipge-ai#81).
+- HousingCostCompareCard는 탭 실행(`compare_housing_cost`)에서만 쓰고 채팅에서는 보내지 않는다. 채팅의 주거비 비교는 `judge_eligibility` 결과(PolicyResultCard)에 포함한다(D-33, 용현 리뷰: P0 범위 축소).
 
 ### 6.3 입력 카드 제출 [제안]
 
@@ -294,12 +297,14 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 | --- | --- | --- |
 | ConditionInputCard | 새 대화 시작 화면: `input.type = onboarding` / 대화 중: `input.type = action`, `name = conditions.update` | 조건이 바뀌면 `state_version` +1 |
 | PolicyInputCard | `input.type = action`, `name = conditions.update` (What-if면 `policy.whatif`) | What-if는 조건을 바꾸지 않음(D-06) |
-| RegionRecommendationCard의 조건 완화 제안 | 제안을 누르면 `input.type = action`, `name = conditions.update` (예: 통근 시간 상한 변경) | 결과 카드 안의 버튼. 조건이 바뀌므로 재추천 |
+| RegionRecommendationCard의 조건 완화 제안 | 제안을 누르면 `input.type = action`, `name = conditions.update` (예: 통근 시간 상한 변경). 버튼이 보낼 값은 Card Adapter가 ToolResult로 만들어 `props`에 넣는다(LLM 미사용, D-34) | 결과 카드 안의 버튼. 조건이 바뀌므로 재추천 |
 | ProfileSaveConfirmCard | 예: React가 `PUT /api/v1/me/profile` 호출(API 명세). 턴을 만들지 않음. 소득·자산이 들어 있고 민감정보 동의가 없으면 동의를 먼저 받는다(없으면 403 `SENSITIVE_CONSENT_REQUIRED`) | 프로필 `version` +1. 대화 조건과 별개 |
 | RiskReviewCard | `PUT /ai/v1/documents/{documentId}/fields` → `POST …/analyze` | 위험분석 실행 경로(구성도 6절 B). 채팅에서 분석 승인을 우회하지 않음(REQ-042) |
 
 - [제안] ProfileSaveConfirmCard의 응답(예/아니요)은 대화에 저장하지 않는다. 저장 결과는 프로필(`housing_profiles.version`)에, 민감정보(소득·자산) 동의는 `member_consents`에 남는다.
-- [제안] 입력 카드는 가장 최근 AI 답변에 딸린 것만 활성화하고, 그 전 답변의 입력 카드는 읽기 전용으로 보여 준다. 입력 카드에는 "처리됨" 상태를 저장하지 않으므로, 대화를 다시 열어도 이 규칙으로 버튼을 정한다.
+- [제안] 입력 카드는 가장 최근 AI 답변에 딸린 것만 활성화하고, 그 전 답변의 입력 카드는 읽기 전용으로 보여 준다. 입력 카드에는 "처리됨" 상태를 저장하지 않으므로, 대화를 다시 열어도 이 규칙으로 버튼을 정한다. 결과 카드 안의 조건 완화 버튼도 같은 규칙을 따른다(혜빈 리뷰).
+- RiskReviewCard는 위 규칙의 예외다. 서류가 만료 전이고 분석 전이면, 그 뒤에 채팅으로 질문해도 활성 상태로 둔다. React는 `GET /ai/v1/documents/{documentId}`로 상태를 확인하고, `410 DOCUMENT_EXPIRED`이거나 분석이 끝났으면 읽기 전용으로 바꾼다(화영 리뷰).
+- RiskReviewCard의 `props`에는 등기부 값을 넣지 않고 `documentId`·`status`·`expiresAt`만 넣는다. 카드는 `ui_components`에 영구 저장되지만, 확인 전 추출값은 1시간 안에 지워야 하기 때문이다(D-19, REQ-045). 추출값은 React가 `GET /ai/v1/documents/{documentId}`로 가져온다. `fallbackText`도 고정 문구로 쓰고 등기부 값을 넣지 않는다(화영 리뷰).
 - [제안] ProfileSaveConfirmCard는 회원에게만 보낸다. 비회원은 프로필이 없다(정책정의서 3절).
 - [제안] Agent는 같은 대화에서 같은 항목에 대해 프로필 저장 확인을 한 번만 묻는다. 이미 물은 항목은 `state.profileSaveAsked`에 기록하고, 여기 있으면 다시 묻지 않는다([상태 설계서](집게-상태-설계서-v1.0.md) 3절).
 
@@ -319,31 +324,37 @@ Tool 입출력은 jipge-ai 레포에서 관리한다(AI 내부 구현과 함께 
 - [기존] Agent(LLM)에는 위험분석 실행 Tool을 주지 않는다. 분석은 버튼 API로만 시작한다(REQ-042).
 - [제안] 카드로 남기는 결과만 `analysis_results`(비회원은 Valkey)에 저장하고 `resultId`를 붙인다. 조회·근거용 실행(보고서 조회, 법령 검색, 공고 원문 검색)은 새 `resultId`를 만들지 않는다.
 
-## 8. 확인 필요 항목
+## 8. 결정 정리
 
-### 8.1 남은 확인
+### 8.1 합의가 필요한 것
 
-| 항목 | 담당 | 절 |
-| --- | --- | --- |
-| card 이벤트에 `fallbackText` 추가 (API 명세 변경) | 현식·용현 | 6.1 |
-| 카드 제출(`onboarding`·`action`)을 AI 질문 횟수에 넣는지 | 현식·용현 | 3.1 |
-| HousingCostCompareCard를 채팅에서도 쓰는지 | 용현 | 6.2 |
-| jipge-ai 문서의 카드 type 표기를 이 문서 이름으로 통일 (후속 작업) | 소민 | 6.2 |
+React·Spring 코드가 이 모양에 맞춰 만들어지므로, 나중에 바꾸면 상대 쪽 코드도 바뀐다. 리뷰는 이 표만 보면 된다.
 
-### 8.2 이 문서에서 정한 것
+| 항목 | 내용 | 상태 | 담당 | 절 |
+| --- | --- | --- | --- | --- |
+| card 이벤트 필드 | `componentId`·`type`·`resultId`·`schemaVersion`·`props`·`supersedes` + `fallbackText` 추가 (API 명세 변경). 입력 카드도 `fallbackText`를 채움(NOT NULL) | 확인 중 | 현식·용현 | 6.1 |
+| 카드 그리는 방식과 목록 | generative UI(등록 카드 registry), 입력 4종 + 결과 6종. 주거비 비교 카드는 탭 전용 | 정함 (용현 리뷰) | 용현 | 6·6.2 |
+| 입력 카드 `action` | `conditions.update`(보낸 필드만 병합, `null`이면 삭제), `policy.whatif` 2개 | 정함 | 용현·혜빈 | 3.2 |
+| 지난 입력 카드 | 가장 최근 AI 답변의 입력 카드와 조건 완화 버튼만 활성, 나머지는 읽기 전용. RiskReviewCard는 서류가 만료 전이고 분석 전이면 계속 활성 | 정함 (화영·혜빈 리뷰) | 용현·화영·혜빈 | 6.3 |
+| 조건 완화 버튼 값 | Card Adapter가 ToolResult로 만들어 `props`에 넣음. LLM이 만들지 않음 | 정함 (혜빈 리뷰) | 혜빈 | 6.3 |
+| RiskReviewCard `props` | `documentId`·`status`·`expiresAt`만. 추출값은 `GET /ai/v1/documents/{documentId}`로 조회 | 정함 (화영 리뷰) | 화영·용현 | 6.2·6.3 |
+| `error.partial` | boolean. 이 턴의 카드·부분 답변이 저장됐는지 | 정함 | 용현 | 4.3 |
+| 카드 제출과 질문 횟수 | 카드 제출·조건 완화 버튼도 질문 횟수에 넣는다(API 명세 그대로) | 정함 (용현 리뷰) | 현식·용현 | 3.1 |
 
-| 항목 | 정한 내용 | 절 |
+### 8.2 P0 기본값
+
+> 소민·현식이 구현하면서 조정한다. 바뀌면 이 문서만 고치고 따로 리뷰를 받지 않는다.
+
+| 항목 | 기본값 | 절 |
 | --- | --- | --- |
 | 같은 `clientMessageId` 재요청 | 처음과 같은 202. 사용량을 다시 세지 않음 | 3.1 |
-| 입력 카드 `action` | `conditions.update`(부분 병합, `null`이면 삭제), `policy.whatif` 2개 | 3.2 |
-| `error.partial` 형식 | boolean. 이 턴의 카드·부분 답변이 저장됐는지 | 4.3 |
 | 완료 보고가 outbox로 넘어갈 때 | SSE는 바로 `error`. 재처리가 성공해도 `done`은 보내지 않음 | 5.1 |
-| 카드 그리는 방식 | generative UI(등록 카드 registry), 별도 라이브러리 없음 | 6 |
 | 프로필 저장 확인 | 응답은 대화에 저장하지 않음. 회원만, 같은 항목은 한 번만 물음 | 6.3 |
-| 지난 입력 카드 | 가장 최근 AI 답변의 입력 카드만 활성, 나머지는 읽기 전용 | 6.3 |
 
 ## 9. 변경 이력
 
 | 변경일 | 버전 | 변경 내용 | 작성자 / 승인자 |
 | --- | --- | --- | --- |
 | 2026-12-17 | v1.0 | 초안. 시스템 구성도 v2.2의 3절(채팅 턴 시퀀스)·5절(SSE·실패 처리)을 옮기고, 에이전트 답변 형식 초안(12/15)을 API 명세 v2.0 기준으로 고쳐 합침. generative UI 방식(6절) 명시, 확인 항목 중 중복 요청·`error.partial`·outbox 종료·`action`·입력 카드 규칙 방향을 정함(API 변경이 필요한 `fallbackText`는 현식·용현 협의로 남김) | 소민 / 미승인 |
+| 2026-12-17 | v1.0 | 리뷰 반영: 8절을 '합의가 필요한 것'과 'P0 기본값'으로 나눔. 카드 제출도 질문 횟수에 넣고, HousingCostCompareCard는 탭 전용으로 정함(용현). jipge-ai 카드 type 표기 통일 완료. RiskReviewCard는 `props`에 등기부 값을 넣지 않고, 서류가 만료 전·분석 전이면 계속 활성으로 정함(화영) | 소민 / 미승인 |
+| 2026-12-18 | v1.0 | 리뷰 반영: 인증을 세션 확인(`auth:session:{sid}`, 401 `SESSION_EXPIRED`)으로 바꾸고 입력 카드도 `fallbackText`를 채움(현식). 지역추천 카드 내용에 관리비 미포함 시세·전환율 비교 추가, 조건 완화 버튼 값은 Card Adapter가 만들고 지난 카드의 버튼은 잠금(혜빈). 보고서 질문의 법령 근거는 답변 본문 인용으로 명시 | 소민 / 미승인 |
