@@ -1,4 +1,4 @@
-name: PR draft/ready notify
+name: PR draft notify
 on:
   pull_request:
     types: [ready_for_review, converted_to_draft]
@@ -16,7 +16,7 @@ jobs:
           URL: ${{ github.event.pull_request.html_url }}
         run: |
           if [ "$ACTION" = "ready_for_review" ]; then
-            MSG="🔔 리뷰 요청"
+            MSG="✅ Draft 해제"
           else
             MSG="📝 Draft로 전환"
           fi
