@@ -246,6 +246,7 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 | 설명 | LLM은 `token`으로 카드를 설명만 한다. 수치·판정은 카드 값과 같아야 한다 | - |
 
 - [제안] 별도 generative UI 라이브러리나 프로토콜을 두지 않고, SSE `card` 이벤트와 React 카드 registry로 구현한다.
+- [제안] 입력 카드는 ToolResult의 `missing_fields`로 고른다. `missing_fields`가 비어 있지 않으면 공통 `status`가 `OK`여도 입력 카드를 보낸다. 예: `judge_eligibility`에서 두 정책이 모두 `ELIGIBLE`이고 관리비만 없으면 `status`는 `OK`지만, 주거비 비교를 위해 PolicyInputCard로 관리비를 묻는다(REQ-038).
 
 ### 6.1 card 이벤트 필드
 
@@ -358,3 +359,4 @@ React·Spring 코드가 이 모양에 맞춰 만들어지므로, 나중에 바�
 | 2026-12-17 | v1.0 | 초안. 시스템 구성도 v2.2의 3절(채팅 턴 시퀀스)·5절(SSE·실패 처리)을 옮기고, 에이전트 답변 형식 초안(12/15)을 API 명세 v2.0 기준으로 고쳐 합침. generative UI 방식(6절) 명시, 확인 항목 중 중복 요청·`error.partial`·outbox 종료·`action`·입력 카드 규칙 방향을 정함(API 변경이 필요한 `fallbackText`는 현식·용현 협의로 남김) | 소민 / 미승인 |
 | 2026-12-17 | v1.0 | 리뷰 반영: 8절을 '합의가 필요한 것'과 'P0 기본값'으로 나눔. 카드 제출도 질문 횟수에 넣고, HousingCostCompareCard는 탭 전용으로 정함(용현). jipge-ai 카드 type 표기 통일 완료. RiskReviewCard는 `props`에 등기부 값을 넣지 않고, 서류가 만료 전·분석 전이면 계속 활성으로 정함(화영) | 소민 / 미승인 |
 | 2026-12-18 | v1.0 | 리뷰 반영: 인증을 세션 확인(`auth:session:{sid}`, 401 `SESSION_EXPIRED`)으로 바꾸고 입력 카드도 `fallbackText`를 채움(현식). 지역추천 카드 내용에 관리비 미포함 시세·전환율 비교 추가, 조건 완화 버튼 값은 Card Adapter가 만들고 지난 카드의 버튼은 잠금(혜빈). 보고서 질문의 법령 근거는 답변 본문 인용으로 명시 | 소민 / 미승인 |
+| 2026-12-18 | v1.0 | 6절: 입력 카드는 `missing_fields`로 고르고, 공통 `status`가 `OK`여도 `missing_fields`가 있으면 보낸다는 기준 추가(정책 판정 명세 v0.2 리뷰 후속) | 소민 / 미승인 |
