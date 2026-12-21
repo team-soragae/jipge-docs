@@ -2,7 +2,7 @@
 
 - 작성일: 2026-12-17
 - 상태: 초안
-- 기준 문서: [요구사항 v2.1](../requirements/집게-요구사항-정의서-v2.1.md), [정책정의서 v2.1](../requirements/집게-정책정의서-v2.1.md), [API 명세 v2.0](집게-API-명세서-v2.0.md), [테이블 정의서 v2.0](집게-테이블-정의서-v2.0.md)
+- 기준 문서: [요구사항 v2.1](../requirements/집게-요구사항-정의서-v2.1.md), [정책정의서 v2.1](../requirements/집게-정책정의서-v2.1.md), [API 명세 v2.1](집게-API-명세서-v2.1.md), [테이블 정의서 v2.1](집게-테이블-정의서-v2.1.md)
 - 관련 요구사항: REQ-039~046, NFR-004·005·017·018·031, D-03·19~24·34·42
 - 관련 Issue: #18 (핵심 산출물 #8)
 - 담당: 화영 (협업: 혜빈 - 매매 시세, 소민 - Agent·카드, 현식 - API·이력)
@@ -361,7 +361,7 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
 
 - 결과 카드는 "분석 진행" 실행이 끝날 때 한 번 만든다. `conversationId`가 있으면 그 대화에 붙인다(API 명세 `POST …/analyze`).
 - 보고서 질문(`ASK_RISK_REPORT`)에서는 P0 기준으로 카드를 다시 보내지 않고 설명만 한다.
-- [제안] 위험분석 작업자(FastAPI)가 `componentId`(`cmp_` + ULID)와 `fallbackText`를 만들어 `POST /internal/v1/runs/complete`의 `components[]`로 보낸다. 보고서는 같은 요청의 `riskAnalysis`로 보낸다(API 명세 v2.0 내부 API 형식 그대로).
+- [제안] 위험분석 작업자(FastAPI)가 `componentId`(`cmp_` + ULID)와 `fallbackText`를 만들어 `POST /internal/v1/runs/complete`의 `components[]`로 보낸다. 보고서는 같은 요청의 `riskAnalysis`로 보낸다(API 명세 v2.1 내부 API 형식 그대로).
 
 ### 9.5 고지 문구 [제안]
 
@@ -461,3 +461,4 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
 | 날짜 | 버전 | 내용 | 작성 |
 | --- | --- | --- | --- |
 | 2026-12-17 | v1.0 (초안) | 최초 작성 | 화영 |
+| 2026-12-21 | v1.0 | 기준 문서인 API 명세서·테이블 정의서가 v2.1로 바뀌어 링크와 표기를 v2.1로 변경(내용 변경 없음) | 현식 |
