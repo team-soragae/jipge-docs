@@ -322,6 +322,7 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
 | `DEPOSIT_RATIO` | 채권최고액 합계, 보증금, 시세 | 7.2.1절 | 7.2.1절 | 7.2.1절 | `CHECK_DEPOSIT_RATIO` |
 
 - 각 항목이 0건(해당 없음)이면 `NO_SIGNAL`, reasonCode는 `CONTRACT_<code>_NONE`이다.
+- 읽지 못한 항목(`EMPTY`)은 `UNKNOWN`, reasonCode는 `CONTRACT_<code>_UNREADABLE`이다. "해당 없음"으로 보지 않는다.
 - 판정은 규칙 엔진이 한다. LLM은 판정에 관여하지 않는다(NFR-014).
 
 #### 7.2.1 보증금 비율 (`DEPOSIT_RATIO`)
