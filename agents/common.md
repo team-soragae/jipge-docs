@@ -55,7 +55,7 @@
 1. `requirements/집게-요구사항-정의서-v2.1.md` — 최상위 기준, 결정 로그 D-01~D-45
 2. `requirements/집게-정책정의서-v2.1.md` — 기능 동작 규칙, 권한, 예외 처리 문구
    - `design/집게-API-명세서-v2.1.md`, `design/집게-테이블-정의서-v2.1.md` — 요청·응답 형식과 테이블은 이 두 문서를 따른다
-3. `planning/집게-WBS-v2.0.md` — 일정, 담당
+3. `planning/집게-WBS-v2.1.md` — 일정, 담당
 4. `architecture/집게-개발환경-v2.0.md` — 기술 스택, 실행 방법
 5. `conventions/집게-Git-협업-규칙-v1.0.md`, `conventions/집게-코드-컨벤션-v1.0.md` — 팀 검토용 제안. 각 레포 CONTRIBUTING.md가 있으면 그쪽이 우선
 
@@ -104,7 +104,7 @@ WBS v2.0의 작업 144개가 이미 Issue로 만들어져 GitHub Project [「[�
 5. **PR**: 본문에 `Closes #<Issue번호>`를 적는다. 한 Issue를 여러 PR로 나누면 마지막 PR에만 `Closes`, 나머지는 `Refs #<번호>`. PR을 올리면 Status를 `In review`로 바꾼다.
 6. **완료**: 머지되면 Issue가 닫힌다. Status가 자동으로 `Done`이 되지 않으면 직접 바꾼다.
 
-- Issue의 날짜·Iteration·Priority를 바꿔야 하면(일정 지연 등) 사람에게 먼저 알리고, WBS 문서(`planning/집게-WBS-v2.0.md`)도 같이 고친다.
+- Issue의 날짜·Iteration·Priority를 바꿔야 하면(일정 지연 등) 사람에게 먼저 알리고, WBS 문서(`planning/집게-WBS-v2.1.md`)도 같이 고친다.
 - 진행 상태는 Project 필드로 관리한다. Issue·PR 본문에 상태를 중복해서 적지 않는다.
 
 ## 5. Git 공통 규칙
