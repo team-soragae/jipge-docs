@@ -270,7 +270,7 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 
 | 구분 | type | 내용 | Tool (`analysis_results.tool`) | props 담당 | 관련 |
 | --- | --- | --- | --- | --- | --- |
-| 입력 | ConditionInputCard | 희망 지역, 보증금, 월세, 관리비, 주택 유형, 면적 입력 | - | 소민·용현 | REQ-011·013·023 |
+| 입력 | ConditionInputCard | 희망 지역, 보증금, 월세, 관리비, 거래 유형(전세·월세, 둘 다 가능), 주택 유형, 면적 입력. 필드 경로는 상태 설계서 3절 | - | 소민·용현 | REQ-011·013·023 |
 | 입력 | PolicyInputCard | 정책 판정에 부족한 정보 입력 | - | 용현 | REQ-013·033 |
 | 입력 | ProfileSaveConfirmCard | "프로필에 저장할까요?" 저장할 값 목록 + 예/아니요 | - | 소민·현식 | REQ-015, D-11 |
 | 입력 | RiskReviewCard | 등기부 추출값 확인·수정, "분석 진행" 버튼. `props`는 `documentId`·`status`·`expiresAt`만 | - | 화영 | REQ-041·042·045 |
@@ -359,3 +359,4 @@ React·Spring 코드가 이 모양에 맞춰 만들어지므로, 나중에 바�
 | 2026-12-17 | v1.0 | 리뷰 반영: 8절을 '합의가 필요한 것'과 'P0 기본값'으로 나눔. 카드 제출도 질문 횟수에 넣고, HousingCostCompareCard는 탭 전용으로 정함(용현). jipge-ai 카드 type 표기 통일 완료. RiskReviewCard는 `props`에 등기부 값을 넣지 않고, 서류가 만료 전·분석 전이면 계속 활성으로 정함(화영) | 소민 / 미승인 |
 | 2026-12-18 | v1.0 | 리뷰 반영: 인증을 세션 확인(`auth:session:{sid}`, 401 `SESSION_EXPIRED`)으로 바꾸고 입력 카드도 `fallbackText`를 채움(현식). 지역추천 카드 내용에 관리비 미포함 시세·전환율 비교 추가, 조건 완화 버튼 값은 Card Adapter가 만들고 지난 카드의 버튼은 잠금(혜빈). 보고서 질문의 법령 근거는 답변 본문 인용으로 명시 | 소민 / 미승인 |
 | 2026-12-18 | v1.0 | 기준 문서인 API 명세서·테이블 정의서가 v2.1로 바뀌어 링크와 표기를 v2.1로 변경(내용 변경 없음) | 현식 / 미승인 |
+| 2026-12-22 | v1.0 | ConditionInputCard 내용에 거래 유형(전세·월세, `conditions.housing.rentTypes`) 추가. 상태 설계서 3.2절과 맞춤 | 소민 / 미승인 |
