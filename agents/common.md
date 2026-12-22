@@ -54,7 +54,7 @@
 
 1. `requirements/집게-요구사항-정의서-v2.1.md` — 최상위 기준, 결정 로그 D-01~D-45
 2. `requirements/집게-정책정의서-v2.1.md` — 기능 동작 규칙, 권한, 예외 처리 문구
-   - `design/집게-API-명세서-v2.0.md`, `design/집게-테이블-정의서-v2.0.md` — 요청·응답 형식과 테이블은 이 두 문서를 따른다
+   - `design/집게-API-명세서-v2.1.md`, `design/집게-테이블-정의서-v2.1.md` — 요청·응답 형식과 테이블은 이 두 문서를 따른다
 3. `planning/집게-WBS-v2.0.md` — 일정, 담당
 4. `architecture/집게-개발환경-v2.0.md` — 기술 스택, 실행 방법
 5. `conventions/집게-Git-협업-규칙-v1.0.md`, `conventions/집게-코드-컨벤션-v1.0.md` — 팀 검토용 제안. 각 레포 CONTRIBUTING.md가 있으면 그쪽이 우선
