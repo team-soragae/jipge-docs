@@ -116,6 +116,10 @@ WBS v2.0의 작업 144개가 이미 Issue로 만들어져 GitHub Project [「[�
   - 호환성이 깨지는 변경은 `feat(api)!:`처럼 `!`를 붙이고 PR에 영향을 적는다.
 - PR 본문에 관련 이슈를 연결한다. 같은 레포 `Closes #12`, 다른 레포 `Refs team-soragae/<레포>#12`.
 - PR은 작성자 외 1명 승인, 리뷰 대화 모두 해결 후 머지 담당이 머지한다. 기능 브랜치 → `dev`는 Squash merge, `dev` → `main`은 Merge commit.
+- PR 리뷰 진행 방식(리뷰어 지정, Draft, Review 버튼, Resolve, Re-request)은 `conventions/집게-Git-협업-규칙-v1.0.md` 6.3절을 따른다. 에이전트가 쓸 때는 아래를 지킨다.
+  - PR 하나에 주제 하나. 질문이 남은 설계 PR은 Draft로 만들고, 본문에 사람별 질문을 적는다.
+  - 리뷰어는 변경 내용 담당자 1~2명만 제안하고, 질문만 할 사람은 `@멘션`으로 둔다.
+  - 리뷰 초안을 쓸 때는 Approve·Request changes·Comment 중 무엇인지 함께 적고, 수정 요청은 줄·파일 단위로 쓴다.
 - 공용 브랜치에는 강제 push하지 않는다. 개인 작업 브랜치도 협의 후 `--force-with-lease`만 쓴다.
 - 커밋 메시지·PR·이슈에 AI 작성 표시를 넣지 않는다. `Co-Authored-By: Claude ...` 줄, `🤖 Generated with Claude Code` 같은 문구를 모두 빼고, 도구가 기본으로 넣으려 해도 지운다.
 - 레포 간 인터페이스(API, SSE 이벤트, 카드, 에러 응답)를 바꿀 때는 jipge-docs 명세를 먼저 고치고 사용하는 쪽 담당자와 협의한다.
