@@ -273,7 +273,7 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 | 입력 | ConditionInputCard | 희망 지역, 보증금, 월세, 관리비, 거래 유형(전세·월세, 둘 다 가능), 주택 유형, 면적 입력. 필드 경로는 상태 설계서 3절 | - | 소민·용현 | REQ-011·013·023 |
 | 입력 | PolicyInputCard | 정책 판정에 부족한 정보 입력 | - | 용현 | REQ-013·033 |
 | 입력 | ProfileSaveConfirmCard | "프로필에 저장할까요?" 저장할 값 목록 + 예/아니요 | - | 소민·현식 | REQ-015, D-11 |
-| 입력 | RiskReviewCard | 등기부 추출값 확인·수정, "분석 진행" 버튼. `props`는 `documentId`·`status`·`expiresAt`만 | - | 화영 | REQ-041·042·045 |
+| 입력 | RiskReviewCard | 위험분석 입력·확인 카드. 등기부 업로드, 추출값 확인·수정, "분석 진행" 버튼. `props`는 `documentId`(처음 보낼 때 `null`)·`status`·`expiresAt`만 | - | 화영 | REQ-041·042·045 |
 | 결과 | RegionRecommendationCard | 추천 지역, 관리비 미포함 시세(D-12), 전환율 비교(D-27), 통근, 추천 근거, 결과 없음이면 완화 제안 | recommend_regions | 혜빈 | REQ-024~027·029 |
 | 결과 | PolicyResultCard | 정책별 판정, 조건별 사유, 근거, 지원 전후 주거비 | judge_eligibility | 용현 | REQ-034·035·038 |
 | 결과 | NoticeListCard | 공공임대 공고 목록 | search_notices | 용현 | REQ-028·036 |
@@ -303,7 +303,9 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 
 - [제안] ProfileSaveConfirmCard의 응답(예/아니요)은 대화에 저장하지 않는다. 저장 결과는 프로필(`housing_profiles.version`)에, 민감정보(소득·자산) 동의는 `member_consents`에 남는다.
 - [제안] 입력 카드는 가장 최근 AI 답변에 딸린 것만 활성화하고, 그 전 답변의 입력 카드는 읽기 전용으로 보여 준다. 입력 카드에는 "처리됨" 상태를 저장하지 않으므로, 대화를 다시 열어도 이 규칙으로 버튼을 정한다. 결과 카드 안의 조건 완화 버튼도 같은 규칙을 따른다(혜빈 리뷰).
-- RiskReviewCard는 위 규칙의 예외다. 서류가 만료 전이고 분석 전이면, 그 뒤에 채팅으로 질문해도 활성 상태로 둔다. React는 `GET /ai/v1/documents/{documentId}`로 상태를 확인하고, `410 DOCUMENT_EXPIRED`이거나 분석이 끝났으면 읽기 전용으로 바꾼다(화영 리뷰).
+- RiskReviewCard는 위 규칙의 예외다. 그 뒤에 채팅으로 질문해도 서류 상태가 아니라 같은 AI 메시지에 결과 카드(RiskReportCard)가 붙어 있는지로 정한다. 입력 카드는 `documentId = null`로 저장되고 이후 `props`가 바뀌지 않아 서류 상태를 조회할 수 없기 때문이다(OCR·위험분석 설계서 2.4절, 용현 리뷰).
+  - 결과 카드가 붙어 있으면 읽기 전용
+  - 없으면 새로 업로드할 수 있는 입력 상태. 분석 전에 나갔거나 실패한 경우도 여기에 해당한다
 - RiskReviewCard의 `props`에는 등기부 값을 넣지 않고 `documentId`·`status`·`expiresAt`만 넣는다. 카드는 `ui_components`에 영구 저장되지만, 확인 전 추출값은 1시간 안에 지워야 하기 때문이다(D-19, REQ-045). 추출값은 React가 `GET /ai/v1/documents/{documentId}`로 가져온다. `fallbackText`도 고정 문구로 쓰고 등기부 값을 넣지 않는다(화영 리뷰).
 - [제안] ProfileSaveConfirmCard는 회원에게만 보낸다. 비회원은 프로필이 없다(정책정의서 3절).
 - [제안] Agent는 같은 대화에서 같은 항목에 대해 프로필 저장 확인을 한 번만 묻는다. 이미 물은 항목은 `state.profileSaveAsked`에 기록하고, 여기 있으면 다시 묻지 않는다([상태 설계서](집게-상태-설계서-v1.0.md) 3절).
@@ -335,9 +337,9 @@ React·Spring 코드가 이 모양에 맞춰 만들어지므로, 나중에 바�
 | card 이벤트 필드 | `componentId`·`type`·`resultId`·`schemaVersion`·`props`·`supersedes` + `fallbackText` 추가 (API 명세 변경). 입력 카드도 `fallbackText`를 채움(NOT NULL) | 확인 중 | 현식·용현 | 6.1 |
 | 카드 그리는 방식과 목록 | generative UI(등록 카드 registry), 입력 4종 + 결과 6종. 주거비 비교 카드는 탭 전용 | 정함 (용현 리뷰) | 용현 | 6·6.2 |
 | 입력 카드 `action` | `conditions.update`(보낸 필드만 병합, `null`이면 삭제), `policy.whatif` 2개 | 정함 | 용현·혜빈 | 3.2 |
-| 지난 입력 카드 | 가장 최근 AI 답변의 입력 카드와 조건 완화 버튼만 활성, 나머지는 읽기 전용. RiskReviewCard는 서류가 만료 전이고 분석 전이면 계속 활성 | 정함 (화영·혜빈 리뷰) | 용현·화영·혜빈 | 6.3 |
+| 지난 입력 카드 | 가장 최근 AI 답변의 입력 카드와 조건 완화 버튼만 활성, 나머지는 읽기 전용. RiskReviewCard는 같은 AI 메시지에 결과 카드가 있으면 읽기 전용, 없으면 입력 상태(OCR·위험분석 설계서 2.4절) | 정함 (화영·혜빈 리뷰) | 용현·화영·혜빈 | 6.3 |
 | 조건 완화 버튼 값 | Card Adapter가 ToolResult로 만들어 `props`에 넣음. LLM이 만들지 않음 | 정함 (혜빈 리뷰) | 혜빈 | 6.3 |
-| RiskReviewCard `props` | `documentId`·`status`·`expiresAt`만. 추출값은 `GET /ai/v1/documents/{documentId}`로 조회 | 정함 (화영 리뷰) | 화영·용현 | 6.2·6.3 |
+| RiskReviewCard `props` | `documentId`(처음 보낼 때 `null`)·`status`·`expiresAt`만. 추출값은 `GET /ai/v1/documents/{documentId}`로 조회 | 정함 (화영 리뷰) | 화영·용현 | 6.2·6.3 |
 | `error.partial` | boolean. 이 턴의 카드·부분 답변이 저장됐는지 | 정함 | 용현 | 4.3 |
 | 카드 제출과 질문 횟수 | 카드 제출·조건 완화 버튼도 질문 횟수에 넣는다(API 명세 그대로) | 정함 (용현 리뷰) | 현식·용현 | 3.1 |
 
@@ -360,3 +362,4 @@ React·Spring 코드가 이 모양에 맞춰 만들어지므로, 나중에 바�
 | 2026-12-18 | v1.0 | 리뷰 반영: 인증을 세션 확인(`auth:session:{sid}`, 401 `SESSION_EXPIRED`)으로 바꾸고 입력 카드도 `fallbackText`를 채움(현식). 지역추천 카드 내용에 관리비 미포함 시세·전환율 비교 추가, 조건 완화 버튼 값은 Card Adapter가 만들고 지난 카드의 버튼은 잠금(혜빈). 보고서 질문의 법령 근거는 답변 본문 인용으로 명시 | 소민 / 미승인 |
 | 2026-12-18 | v1.0 | 기준 문서인 API 명세서·테이블 정의서가 v2.1로 바뀌어 링크와 표기를 v2.1로 변경(내용 변경 없음) | 현식 / 미승인 |
 | 2026-12-22 | v1.0 | ConditionInputCard 내용에 거래 유형(전세·월세, `conditions.housing.rentTypes`) 추가. 상태 설계서 3.2절과 맞춤 | 소민 / 미승인 |
+| 2026-12-24 | v1.0 | RiskReviewCard 활성 규칙을 서류 상태 조회에서 결과 카드 유무로 바꾸고(6.3절, 8절), `props.documentId`가 처음에는 `null`임을 적음(6.2절). OCR·위험분석 설계서 2.4·2.5절(docs#57) 반영 | 소민 / 미승인 |
