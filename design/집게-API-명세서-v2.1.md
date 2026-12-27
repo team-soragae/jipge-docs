@@ -255,7 +255,7 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | NOT_REGISTRY_DOCUMENT | 422 | 등기부등본이 아님(원본 즉시 삭제) | 등기부등본(등기사항전부증명서)이 아닌 것 같아요. 다시 올려주세요. |
 | OCR_FAILED | 422 | 전체 판독 실패 | 서류를 읽지 못했어요. 밝은 곳에서 평평하게 찍거나 PDF로 올려주세요. |
 | REQUIRED_FIELDS_MISSING | 422 | 발급일·주소·소유자 없이 분석 요청 | 필수 항목을 입력하면 분석할 수 있어요. |
-| OUT_OF_SERVICE_AREA | 422 | 서울 밖 직장 주소 | 현재는 서울 지역만 지원해요. |
+| HOUSING_ADDRESS_OUT_OF_RANGE | 422 | 서울 밖 직장 위치(지역추천 Tool 명세와 같은 이름) | 현재는 서울 지역만 지원해요. |
 | QUOTA_EXCEEDED | 429 | 비회원 세션 10회·IP 하루 30회, 회원 하루 50회 초과(`Retry-After`) | 비회원: 비회원은 질문을 10회까지 할 수 있어요. 로그인 후 계속 이용해주세요. / 회원: 오늘 질문 가능 횟수를 모두 사용했어요. 내일 다시 이용해주세요. |
 | INTERNAL_ERROR | 500 | 처리하지 못한 서버 오류 | 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요. |
 | RISK_ANALYSIS_FAILED | 500 | 위험분석 실패(원본 삭제) | 분석을 완료하지 못했습니다. 잠시 후 다시 시도해주세요. |
@@ -328,3 +328,4 @@ sequenceDiagram
 | 2026-12-15 | v2.0 | 최종 초안. 현식 안(12/15)을 요구사항 v2.0·정책정의서 v2.0에 맞춤 | 현식·용현 / 미승인 |
 | 2026-12-18 | v2.1 | jipge-backend 구현 반영. 로그아웃 JWT 차단 목록을 기기 세션 삭제로 변경, JWT 검증 기준(`typ`·`iss`·`aud`·`sid`, `EXISTS auth:session:{sid}`)과 기기 세션 정책(최대 30일, 회원당 5개, 재사용 유예 30초) 명시, 로그아웃 권한을 누구나로 변경, 로그인 리다이렉트의 `OAUTH_FAILED`·`returnTo` 명시, JWKS `kid` 재조회, 보고서 조회 내부 API(`GET /internal/v1/results/{resultId}?memberId=`, jipge-ai AI-DOC-04) 추가, 오류 코드 `BAD_REQUEST`·`METHOD_NOT_ALLOWED`·`INTERNAL_ERROR` 추가, `UPSTREAM_UNAVAILABLE`에 DB·Valkey 장애 포함. Agent 인터페이스 명세·상태 설계서 v1.0 합의 반영: SSE `card`·내부 보고 `components[]`에 `fallbackText`, `error.partial` boolean, 완료 보고에 `stateSchemaVersion`과 Spring `state` 검사(422), 실패 보고에 `results[]`, 회원 `state` 소득·자산 암호화 저장 | 현식 / 미승인 |
 | 2026-12-21 | v2.1 | jipge-backend #11 약관 동의·#42 M1 얇은 연결 구현 반영. '내부 API 본문 형식' 절 추가(`subject`, `results[]`·`components[]` 항목, 턴 접수 `input` 검사·`recentMessages`, 완료 보고 `supersedes`·`timings`, 실패 보고 처리, 실행 완료 `riskAnalysis`), 내부 API 응답 코드 보강, 사용자 JWT 전달 헤더(`Authorization: Bearer`) 명시. 대화 기록 응답에 `seq`·카드 필드·정렬·`size` 범위, 새 대화 초기 `state` 명시. 개발 전용 `GET /api/v1/auth/test-login` 추가. 오류 응답 `errors` 필드, 오류 코드 `TURN_NOT_RUNNING`(내부 전용)·`HTTP_ERROR` 추가, `BAD_REQUEST`·`VALIDATION_FAILED` 설명 수정 | 현식 / 미승인 |
+| 2026-12-27 | v2.1 | 오류 코드 `OUT_OF_SERVICE_AREA`를 지역추천 Tool 명세(jipge-ai `housing_recommend_regions.md`)의 `HOUSING_ADDRESS_OUT_OF_RANGE`로 이름 변경, 설명을 '서울 밖 직장 위치'로 수정(jipge-ai #41) | 혜빈 / 미승인 |
