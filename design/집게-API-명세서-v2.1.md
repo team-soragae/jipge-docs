@@ -137,7 +137,7 @@
 | POST | /ai/v1/documents | 업로드 + OCR 시작. 원본은 임시 저장소(1시간) | 회원 | multipart `file`, `address`, `deposit` | 202 `{ documentId, runId, expiresAt }` / 413 FILE_TOO_LARGE / 415 UNSUPPORTED_FILE_TYPE | REQ-039, 040 |
 | GET | /ai/v1/documents/{documentId} | 추출 결과 | 회원(본인) | - | 200 `{ status, fields[], warnings[], missingRequired[], issuedDateWarning, expiresAt }` / 410 DOCUMENT_EXPIRED | REQ-040, 041 |
 | PUT | /ai/v1/documents/{documentId}/fields | 사용자가 확인·수정한 값 저장(임시 저장소) | 회원(본인) | `{ fields[] }` | 200 `{ missingRequired[], issuedDateWarning }` | REQ-041 |
-| POST | /ai/v1/documents/{documentId}/analyze | "분석 진행" 버튼. 필수 항목(발급일·주소·소유자)이 있어야 실행. 대화에서 누르면 결과 카드를 그 대화에 추가 | 회원(본인) | `{ conversationId?, salePriceOverride? }` | 202 `{ runId }` / 422 REQUIRED_FIELDS_MISSING | REQ-042, 043 |
+| POST | /ai/v1/documents/{documentId}/analyze | "분석 진행" 버튼. 필수 항목(발급일·주소·소유자)이 있어야 실행. 대화에서 누르면 결과 카드를 그 대화에 추가 | 회원(본인) | `{ conversationId? }` | 202 `{ runId }` / 422 REQUIRED_FIELDS_MISSING | REQ-042, 043 |
 | DELETE | /ai/v1/documents/{documentId} | 취소. 원본·추출값 즉시 삭제 | 회원(본인) | - | 204 | REQ-045 |
 
 Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 API로만 시작되므로 채팅에서 승인 절차를 건너뛸 수 없다(REQ-042). 분석이 끝나면 원본을 지우고 risk_analyses·analysis_results를 만든다.
@@ -329,3 +329,4 @@ sequenceDiagram
 | 2026-12-18 | v2.1 | jipge-backend 구현 반영. 로그아웃 JWT 차단 목록을 기기 세션 삭제로 변경, JWT 검증 기준(`typ`·`iss`·`aud`·`sid`, `EXISTS auth:session:{sid}`)과 기기 세션 정책(최대 30일, 회원당 5개, 재사용 유예 30초) 명시, 로그아웃 권한을 누구나로 변경, 로그인 리다이렉트의 `OAUTH_FAILED`·`returnTo` 명시, JWKS `kid` 재조회, 보고서 조회 내부 API(`GET /internal/v1/results/{resultId}?memberId=`, jipge-ai AI-DOC-04) 추가, 오류 코드 `BAD_REQUEST`·`METHOD_NOT_ALLOWED`·`INTERNAL_ERROR` 추가, `UPSTREAM_UNAVAILABLE`에 DB·Valkey 장애 포함. Agent 인터페이스 명세·상태 설계서 v1.0 합의 반영: SSE `card`·내부 보고 `components[]`에 `fallbackText`, `error.partial` boolean, 완료 보고에 `stateSchemaVersion`과 Spring `state` 검사(422), 실패 보고에 `results[]`, 회원 `state` 소득·자산 암호화 저장 | 현식 / 미승인 |
 | 2026-12-21 | v2.1 | jipge-backend #11 약관 동의·#42 M1 얇은 연결 구현 반영. '내부 API 본문 형식' 절 추가(`subject`, `results[]`·`components[]` 항목, 턴 접수 `input` 검사·`recentMessages`, 완료 보고 `supersedes`·`timings`, 실패 보고 처리, 실행 완료 `riskAnalysis`), 내부 API 응답 코드 보강, 사용자 JWT 전달 헤더(`Authorization: Bearer`) 명시. 대화 기록 응답에 `seq`·카드 필드·정렬·`size` 범위, 새 대화 초기 `state` 명시. 개발 전용 `GET /api/v1/auth/test-login` 추가. 오류 응답 `errors` 필드, 오류 코드 `TURN_NOT_RUNNING`(내부 전용)·`HTTP_ERROR` 추가, `BAD_REQUEST`·`VALIDATION_FAILED` 설명 수정 | 현식 / 미승인 |
 | 2026-12-27 | v2.1 | 오류 코드 `OUT_OF_SERVICE_AREA`를 지역추천 Tool 명세(jipge-ai `housing_recommend_regions.md`)의 `HOUSING_ADDRESS_OUT_OF_RANGE`로 이름 변경, 설명을 '서울 밖 직장 위치'로 수정(jipge-ai #41) | 혜빈 / 미승인 |
+| 2026-12-27 | v2.1 | 위험분석 `analyze` 요청에서 `salePriceOverride?` 삭제. 매매가를 사용자에게 받지 않고 시세가 없으면 해당 항목을 판정에서 뺀다(REQ-043, jipge-ai #122) | 화영 / 미승인 |
