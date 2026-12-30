@@ -34,7 +34,7 @@
 
 | 담당자 | GitHub | 주요 담당 |
 | --- | --- | --- |
-| 소민 | `sominshim` | AI Agent, 공통 인프라(FastAPI·SSE·Redis 작업 큐), GitHub 관리 |
+| 소민 | `sominshim` | AI Agent, 공통 인프라(FastAPI·SSE·Valkey 작업 큐), GitHub 관리 |
 | 현식 | `main328` | Spring Boot, 구글 OAuth·JWT, 회원·대화·DB, E2E 총괄 |
 | 용현 | `staytraveler` | React 개발, 지원정책 Tool, 화면설계서 |
 | 혜빈 | `nahyebin` | 지역추천, 데이터 배치, 배포·infra |
@@ -74,8 +74,8 @@
 
 | 항목 | 값 | 근거 |
 | --- | --- | --- |
-| 버전 | Node.js 24 / React 19.2 / Vite 8, Java 21 / Spring Boot 4.1.x / Gradle 9, Python 3.12 / FastAPI 0.165.x, PostgreSQL 17 + PostGIS 3.6 + pgvector, Redis 8.2 | `jipge-infra/VERSIONS.md` |
-| 로컬 포트 | DB `localhost:15432`, Redis `localhost:16379` (컨테이너 내부 5432, 6379) | `jipge-infra/docker-compose.yml` |
+| 버전 | Node.js 24 / React 19.2 / Vite 8, Java 21 / Spring Boot 4.1.x / Gradle 9, Python 3.12 / FastAPI 0.165.x, PostgreSQL 17 + PostGIS 3.6 + pgvector, Valkey 9.1 | `jipge-infra/VERSIONS.md` |
+| 로컬 포트 | DB `localhost:15432`, Valkey `localhost:16379` (컨테이너 내부 5432, 6379) | `jipge-infra/docker-compose.yml` |
 | DB | DB `jipge` 하나, 스키마 2개: `jipge_back`(Spring 전용, 계정 `jipge_back`), `jipge_ai`(FastAPI·배치 전용, 계정 `jipge_ai`). **다른 스키마의 테이블을 직접 읽거나 쓰지 않는다** | `jipge-infra/docker/postgres/init/01-init.sh` |
 | 확장 | PostGIS·pgvector는 infra 초기화 스크립트가 설치한다. 앱 계정은 확장 설치 권한이 없다. 새 확장이 필요하면 혜빈과 협의 | 같은 파일 |
 | 마이그레이션 | backend: Flyway(`jipge_back`), ai: Alembic(`jipge_ai`) | 각 레포 |
