@@ -15,9 +15,9 @@
 | 1 | 구글 OAuth (OpenID Connect) | Google Cloud | 현식 | 로그인할 때 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (backend) | 사용 중 |
 | 2 | LLM (Claude) | Anthropic | 소민 | - | `ANTHROPIC_API_KEY` (ai) | 후보, 연결 안 함 |
 | 3 | LLM (GPT) | OpenAI | 소민 | - | `OPENAI_API_KEY` (ai) | 후보, 연결 안 함 |
-| 4 | LLM (Gemini `gemini-3.5-flash-lite`) | Google AI | 소민 | 채팅 질문의 의도·조건 추출 (답변 생성에는 쓰지 않음) | `GOOGLE_API_KEY` (ai) | 연결 중 (jipge-ai #141) |
-| 5 | 임베딩 `gemini-embedding-001` | Google AI | 화영 | 법령 조항 검색(질문 임베딩), 법령 데이터 만들 때 | `GOOGLE_API_KEY` (ai, 4번과 같은 키) | 사용 중 |
-| 6 | 임베딩 `text-embedding-3-small` | OpenAI | 용현 | 정책 공고 검색(질문 임베딩), 공고 데이터 만들 때 | `OPENAI_API_KEY` (ai, 3번과 같은 키) | 사용 중 |
+| 4 | LLM (Gemini `gemini-3.5-flash-lite`) | Google AI | 소민 | 채팅 질문의 의도·조건 추출 (답변 생성에는 쓰지 않음) | `AGENT_GOOGLE_API_KEY` (ai) | 연결 중 (jipge-ai #141) |
+| 5 | 임베딩 `gemini-embedding-001` | Google AI | 화영 | 법령 조항 검색(질문 임베딩), 법령 데이터 만들 때 | `CONTRACT_GOOGLE_API_KEY` (ai) | 사용 중 |
+| 6 | 임베딩 `gemini-embedding-001` (1536차원) | Google AI | 용현 | 정책 공고 검색(질문 임베딩), 공고 데이터 만들 때 | `POLICY_GOOGLE_API_KEY` (ai) | 사용 중 |
 | 7 | 국토교통부 전월세 실거래가 (아파트·연립다세대·오피스텔·단독다가구) | 공공데이터포털 | 혜빈 | 데이터 갱신 배치 | `HOUSING_DATA_GO_KR_API_KEY` (ai) | 사용 중 |
 | 8 | 국토교통부 매매 실거래가 (같은 4종) | 공공데이터포털 | 혜빈 (조회: 화영) | 데이터 갱신 배치 | `HOUSING_DATA_GO_KR_API_KEY` (ai) | 사용 중 |
 | 9 | 서울시 버스 노선정보조회 | 공공데이터포털 (서울시) | 혜빈 | 데이터 갱신 배치 (통근 시간) | `HOUSING_DATA_GO_KR_API_KEY` (ai) | 사용 중 |
@@ -42,7 +42,8 @@ API가 아닌 것:
 
 키별 메모:
 - **공공데이터포털 키는 계정당 하나**다. 서버 `.env`에는 `DATA_GO_KR_API_KEY` 하나만 두고, compose가 ai의 `HOUSING_DATA_GO_KR_API_KEY`·`CONTRACT_DATA_GO_KR_API_KEY`에 같은 값을 넘긴다. 쓰는 API(7·8·9·12번)는 모두 그 계정에서 활용신청한다.
-- **`GOOGLE_API_KEY`**는 Gemini 의도·조건 추출(4번)과 법령 임베딩(5번)이 같이 쓴다. **`OPENAI_API_KEY`**도 GPT(3번, 지금은 연결 안 함)와 공고 임베딩(6번)이 같이 쓴다. 키를 바꾸면 두 기능이 같이 영향을 받는다.
+- **Gemini 키는 도메인마다 이름을 나눈다**(jipge-ai #160): `AGENT_GOOGLE_API_KEY`(4번), `CONTRACT_GOOGLE_API_KEY`(5번), `POLICY_GOOGLE_API_KEY`(6번), `HOUSING_GOOGLE_API_KEY`(지역추천, 아직 쓰는 코드 없음). 기능별 사용량을 따로 보려고 테스트 기간에는 키를 도메인마다 따로 발급한다. 개발 중에는 같은 키를 여러 이름에 넣어도 된다. 예전 공용 이름 `GOOGLE_API_KEY`는 모든 코드가 새 이름으로 바뀌면 지운다.
+- **`OPENAI_API_KEY`**는 GPT(3번, 지금은 연결 안 함)만 쓴다.
 - **카카오맵 키는 브라우저에 공개된다**(JavaScript 키). 그래서 비밀이 아니고, 대신 카카오 개발자 콘솔에 우리 도메인(`localhost`, `https://jipge.kro.kr`)만 등록해 다른 사이트에서 못 쓰게 막는다. 무료 사용량은 계정당 앱 하나에만 주어져서 개발·운영이 같은 앱("Jipge")을 쓴다.
 - **구글 OAuth 운영용**은 별도 프로젝트(`jipge-prod`)에 있다. 리디렉션 URI는 `https://jipge.kro.kr/api/v1/auth/oauth2/callback/google`, 범위는 openid·profile·email이다.
 - frontend 이미지를 GitHub Actions에서 빌드하게 되면 `VITE_KAKAO_MAP_KEY`를 jipge-frontend 레포 Secret에 넣는다(이미지 배포 준비).
@@ -79,3 +80,4 @@ API가 아닌 것:
 | --- | --- | --- | --- |
 | 2026-12-29 | v1.0 | 초안: 레포 코드·`.env.example`·infra `ENV.md` 기준으로 외부 API 14개, 키 관리, 장애 대응, 한도 확인 위치 정리. OCR(화영)·공고 수집(용현)은 확인 필요로 표시 (#82) | 혜빈 / - |
 | 2026-12-31 | v1.0 | LLM(2~4번)을 jipge-ai #141 기준으로 고침: Gemini는 의도·조건 추출에만 쓰고 Claude·GPT는 후보로 연결 안 함, 장애 대응은 키워드 분류로 계속 (소민 리뷰, #82) | 혜빈 / - |
+| 2026-12-31 | v1.0 | Gemini 키를 도메인별 이름으로 나눔(4번 `AGENT_`, 5번 `CONTRACT_`, 6번 `POLICY_GOOGLE_API_KEY`, jipge-ai #160). 6번 공고 임베딩을 OpenAI에서 Gemini `gemini-embedding-001`(1536차원)로 고침(jipge-ai #158) | 용현 / - |
