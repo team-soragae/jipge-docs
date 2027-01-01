@@ -134,13 +134,18 @@
 
 | 메서드 | 경로 | 설명 | 권한 | 요청 | 응답 | 관련 |
 | --- | --- | --- | --- | --- | --- | --- |
-| POST | /ai/v1/documents | 업로드 + OCR 시작. 원본은 임시 저장소(1시간) | 회원 | multipart `file`, `address`, `deposit` | 202 `{ documentId, runId, expiresAt }` / 413 FILE_TOO_LARGE / 415 UNSUPPORTED_FILE_TYPE | REQ-039, 040 |
-| GET | /ai/v1/documents/{documentId} | 추출 결과 | 회원(본인) | - | 200 `{ status, fields[], warnings[], missingRequired[], issuedDateWarning, expiresAt }` / 410 DOCUMENT_EXPIRED | REQ-040, 041 |
-| PUT | /ai/v1/documents/{documentId}/fields | 사용자가 확인·수정한 값 저장(임시 저장소) | 회원(본인) | `{ fields[] }` | 200 `{ missingRequired[], issuedDateWarning }` | REQ-041 |
-| POST | /ai/v1/documents/{documentId}/analyze | "분석 진행" 버튼. 필수 항목(발급일·주소·소유자)이 있어야 실행. 대화에서 누르면 결과 카드를 그 대화에 추가 | 회원(본인) | `{ conversationId? }` | 202 `{ runId }` / 422 REQUIRED_FIELDS_MISSING | REQ-042, 043 |
-| DELETE | /ai/v1/documents/{documentId} | 취소. 원본·추출값 즉시 삭제 | 회원(본인) | - | 204 | REQ-045 |
+| GET | /ai/v1/addresses | 위험분석 주소 검색. 고른 후보의 `admCd`·`mtYn`·`bun`·`ji`를 업로드에 그대로 보낸다 | 회원 | `?keyword=&page=1&size=10`. `keyword` 2~80자, `size` 1~100 | 200 `{ items: [{ roadAddress, jibunAddress, buildingName, zipCode, admCd, mtYn, bun, ji }], totalCount, page }` / 422(검색어 오류) | REQ-039 |
+| POST | /ai/v1/documents | 업로드 + 추출 시작. 원본은 저장하지 않고 추출값만 임시 저장소(1시간)에 둔다 | 회원 | multipart `file`, `address`, `deposit`, `admCd`, `mtYn`, `bun`, `ji`, `dong?`, `ho?`. 주소 코드 4개는 필수. `deposit`은 원 단위 정수, `dong`·`ho`는 20자 이하 | 202 `{ documentId, runId, expiresAt }` / 413 FILE_TOO_LARGE / 415 UNSUPPORTED_FILE_TYPE | REQ-039, 040 |
+| GET | /ai/v1/documents/{documentId} | 추출 결과 | 회원(본인) | - | 200 `{ status, fields[], warnings[], missingRequired[], issuedDateWarning, expiresAt, failureCode? }` / 410 DOCUMENT_EXPIRED | REQ-040, 041 |
+| PUT | /ai/v1/documents/{documentId}/fields | 사용자가 확인·수정한 값 저장(임시 저장소) | 회원(본인) | `{ fields: [{ key, value }] }` | 200 `{ missingRequired[], issuedDateWarning }` / 409 DOCUMENT_NOT_EDITABLE / 410 DOCUMENT_EXPIRED | REQ-041 |
+| POST | /ai/v1/documents/{documentId}/analyze | "분석 진행" 버튼. 필수 항목(발급일·주소·소유자)이 있어야 실행. 대화에서 누르면 결과 카드를 입력 카드가 있는 메시지에 추가 | 회원(본인) | `{ conversationId?, inputComponentId? }`. 탭에서 누르면 둘 다 없다. 각 30자 이하 | 202 `{ runId }` / 403 TERMS_REQUIRED / 409 DOCUMENT_NOT_EDITABLE / 422 REQUIRED_FIELDS_MISSING | REQ-042, 043 |
+| DELETE | /ai/v1/documents/{documentId} | 취소. 추출값 즉시 삭제 | 회원(본인) | - | 204 / 409 DOCUMENT_NOT_EDITABLE(분석 중) | REQ-045 |
 
-Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 API로만 시작되므로 채팅에서 승인 절차를 건너뛸 수 없다(REQ-042). 분석이 끝나면 원본을 지우고 risk_analyses·analysis_results를 만든다.
+`status`는 `EXTRACTING`·`REVIEW`·`ANALYZING`·`ANALYZED`·`FAILED`·`CANCELLED`다. 추출과 분석은 응답(202) 뒤에 돌기 때문에 실패를 HTTP 오류로 주지 않는다. `GET`의 `status = FAILED`와 `failureCode`(`NOT_REGISTRY_DOCUMENT`·`OCR_FAILED`·`RISK_ANALYSIS_FAILED`)로 알린다. `fields[]`의 형식은 OCR·위험분석 설계서 4절을 따른다. `PUT`은 보낸 항목만 바꾼다. 없는 서류와 다른 회원의 서류는 모두 404 NOT_FOUND다.
+
+추출과 분석의 진행은 `GET /ai/v1/runs/{runId}/events`로 받는다. 추출이 끝나면 `done`의 data는 `{}`이고(실패해도 `done`이다. 결과는 `GET /ai/v1/documents/{documentId}`의 `status`로 확인한다), 분석이 끝나면 `{ resultId }`다. 분석이 실패하면 `error`를 보내고 `failureCode`는 `RISK_ANALYSIS_FAILED`가 된다.
+
+Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 API로만 시작되므로 채팅에서 승인 절차를 건너뛸 수 없다(REQ-042). 분석이 끝나면 risk_analyses·analysis_results를 만들고 임시 저장소의 추출값을 지운다. `analysis_results.output`은 보고서(ToolResult) 그대로이며, 탭 화면은 `output.data`로 결과를 그린다(OCR·위험분석 설계서 8.3절).
 
 ---
 
@@ -152,9 +157,9 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | POST | /internal/v1/conversations/{id}/turns | FastAPI 턴 API | 서비스 토큰(ai-api) + 사용자 JWT(`Authorization: Bearer {세션 JWT}`) 또는 게스트 ID | 3초 · 없음(clientMessageId로 멱등) | `{ clientMessageId, input }` | 201 `{ turnId, userMessageId, turnToken, subject, profile, stateVersion, state, recentMessages, replayed }`(같은 `clientMessageId` 재전송이면 처음 접수한 턴이고 `replayed`는 true, 새 턴이면 false) / 401 LOGIN_REQUIRED·SESSION_EXPIRED / 403 TERMS_REQUIRED·FORBIDDEN_RESOURCE / 404 NOT_FOUND / 409 TURN_IN_PROGRESS·STATE_VERSION_CONFLICT / 422 VALIDATION_FAILED / 429 QUOTA_EXCEEDED |
 | POST | /internal/v1/turns/{turnId}/complete | FastAPI 작업자 | 서비스 토큰(ai-worker) + 턴 토큰 | 5초 · 3번(1·2·4초), 실패 시 outbox | `{ assistantMessage, components[], results[], supersedes[], baseStateVersion, state, stateSchemaVersion, trace, timings }` | 200 `{ assistantMessageId, stateVersion }`(이미 완료한 턴이면 처음 응답) / 404 NOT_FOUND / 409 STATE_VERSION_CONFLICT·TURN_NOT_RUNNING / 422 VALIDATION_FAILED(`state`·카드 검사 실패) |
 | POST | /internal/v1/turns/{turnId}/fail | FastAPI 작업자 | 서비스 토큰(ai-worker) + 턴 토큰 | 3초 · 3번 | `{ code, retryable, partialText?, components[], results[], trace }` | 200 본문 없음(이미 끝난 턴이면 아무것도 하지 않고 200) / 404 NOT_FOUND |
-| POST | /internal/v1/runs/complete | FastAPI 작업자 | 서비스 토큰(ai-worker) + 실행 토큰 | 5초 · 3번 | `{ subject, results[], riskAnalysis?, conversationId?, components[] }` | 201 `{ resultIds[] }`(재전송도 같은 응답) / 404 NOT_FOUND(없는 회원) / 422 VALIDATION_FAILED |
+| POST | /internal/v1/runs/complete | FastAPI 작업자 | 서비스 토큰(ai-worker) + 실행 토큰 | 5초 · 3번 | `{ subject, results[], riskAnalysis?, conversationId?, inputComponentId?, components[]? }` | 201 `{ resultIds[] }`(재전송도 같은 응답) / 404 NOT_FOUND(없는 회원) / 422 VALIDATION_FAILED |
 | GET | /internal/v1/members/{id}/profile | FastAPI(탭 실행 기본값) | 서비스 토큰(ai-api) | 2초 · 1번 | - | 200 프로필(소득·자산 포함, 판정용) |
-| GET | /internal/v1/results/{resultId}?memberId= | FastAPI 작업자(보고서 질문, `contract_get_report`) | 서비스 토큰(ai-worker) | 1번(시간 제한 미정) | - | 200 `analysis_results.output`(이름 마스킹 보고서) / 404(없거나 본인 결과가 아님). 위험분석 보고서 조회 전용이며 회원만 대상이다 |
+| GET | /internal/v1/results/{resultId}?memberId= | FastAPI 작업자(보고서 질문, `contract_get_report`) | 서비스 토큰(ai-worker) | 2초 · 1번 | - | 200 `analysis_results.output`(이름 마스킹 보고서) / 404(없거나 본인 결과가 아님). 위험분석 보고서 조회 전용이며 회원만 대상이다 |
 
 내부 보고의 `components[]`는 SSE `card`와 같은 필드(`fallbackText` 포함)다. 완료 보고의 `state`는 Spring이 형식(JSON 객체), 최상위 키(`conditions`·`shownResults`·`pendingQuestion`·`summary`·`profileSaveAsked`), 크기(32KB 이하), `stateSchemaVersion`(정수)만 검사한다. 안쪽 필드는 FastAPI가 책임지며, 검사에 실패하면 422 `VALIDATION_FAILED`로 응답하고 재시도하지 않는다(FastAPI는 그 턴을 실패 보고로 끝낸다). 실패 보고의 `results[]`는 이미 보낸 결과 카드가 가리키는 결과이며 `components[]`와 한 트랜잭션으로 저장한다. 회원 `state`의 소득·자산(`conditions.income.*`·`conditions.asset.*`)은 Spring이 암호화해 저장하고 FastAPI와는 평문으로 주고받는다(상태 설계서 v1.0 2·3.3·6.3절).
 
@@ -219,11 +224,12 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | --- | --- |
 | `subject` | 공통 객체 |
 | `results[]` | 하나 이상. `source = TAB`으로 저장한다. 다른 회원의 결과와 `resultId`가 겹치면 422 |
-| `riskAnalysis?` | 위험분석일 때만. `{ resultId, addressMasked, deposit, issuedDate, overallLevel, signalCount?, checkCount?, unknownCount?, confirmedData }`(`risk_analyses` 한 행). `resultId`는 같은 보고의 `results[]`에 있어야 한다. `addressMasked` 200자 이하, `deposit` 0 이상(원), `issuedDate` `YYYY-MM-DD`, `overallLevel`은 `NO_SIGNAL`·`CHECK_NEEDED`·`SIGNAL`. 생략한 개수는 0 |
+| `riskAnalysis?` | 위험분석일 때만. `{ resultId, addressMasked, deposit, issuedDate, overallLevel, signalCount?, checkCount?, unknownCount?, confirmedData }`(`risk_analyses` 한 행). `confirmedData`는 `{ fields, editedKeys }`(OCR·위험분석 설계서 4.2절). `resultId`는 같은 보고의 `results[]`에 있어야 한다. `addressMasked` 200자 이하, `deposit` 0 이상(원), `issuedDate` `YYYY-MM-DD`, `overallLevel`은 `NO_SIGNAL`·`CHECK_NEEDED`·`SIGNAL`. 생략한 개수는 0 |
 | `conversationId?` | 대화에서 시작한 실행이면 그 대화 ID |
-| `components[]?` | 결과 카드 |
+| `inputComponentId?` | 분석을 시작한 입력 카드(`RiskReviewCard`) ID. 위험분석 탭에서 시작했으면 없다 |
+| `components[]?` | 결과 카드(`RiskReportCard`). `inputComponentId`가 있을 때만 그 카드와 같은 메시지에 저장한다. `resultId`는 같은 보고의 `results[]`에 있어야 한다 |
 
-> [확인] 지금 Spring은 `conversationId`와 `components[]`를 받기만 하고 저장하지 않는다. 결과는 대화에 연결되지 않고(`analysis_results.conversation_id` NULL), 카드는 붙일 메시지·턴이 없다. 대화에서 누른 위험분석의 카드를 어느 메시지에 붙일지(OCR·위험분석 설계서 v1.0 9.4절 제안) 화영·소민과 정한 뒤 이 절을 고친다.
+입력 카드를 찾지 못하거나, 대화가 삭제됐거나, 본인 대화가 아니거나, `conversationId`와 대화가 다르면 카드만 생략하고 결과와 이력은 저장한다(201). 재전송이면 이미 저장한 카드는 건너뛴다. 결과는 대화와 연결하지 않는다(`analysis_results.conversation_id` NULL). 자세한 규칙은 OCR·위험분석 설계서 9.4절을 따른다.
 
 ---
 
@@ -247,22 +253,25 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | STATE_VERSION_CONFLICT | 409 | 조건 동시 변경(expectedStateVersion 불일치) | 조건이 방금 바뀌었어요. 최신 조건으로 다시 보여드릴게요. |
 | TURN_NOT_RUNNING | 409 | (내부 API 전용) 이미 실패·중단 처리된 턴에 완료 보고가 늦게 도착. 재시도하지 않음 | 이미 끝난 요청입니다. |
 | PROFILE_VERSION_CONFLICT | 409 | 프로필 동시 수정 | 프로필이 방금 바뀌었어요. 다시 불러올게요. |
+| DOCUMENT_NOT_EDITABLE | 409 | 확인 단계가 아닌 서류를 수정하거나 분석, 분석 중인 서류를 취소 | 지금 서류 상태에서는 할 수 없는 요청이에요. |
 | GUEST_EXPIRED | 410 | 비회원 세션 24시간 만료 | 대화 기간이 끝났어요. 새 대화를 시작해주세요. |
 | DOCUMENT_EXPIRED | 410 | 업로드 후 1시간 경과 | 업로드한 지 1시간이 지나 서류를 삭제했어요. 다시 올려주세요. |
 | FILE_TOO_LARGE | 413 | 10MB 초과 | 10MB 이하 파일만 올릴 수 있습니다. |
 | UNSUPPORTED_FILE_TYPE | 415 | PDF·JPG·PNG 외 | 지원하지 않는 파일 형식입니다. PDF, JPG, PNG 파일을 올려주세요. |
 | VALIDATION_FAILED | 422 | 입력 형식 오류(잘못된 JSON, 필수값 누락, 타입 불일치, 범위 밖 값), JSON 크기 상한 초과. 필드 오류는 `errors`에 담음 | 입력 값을 확인해주세요. |
-| NOT_REGISTRY_DOCUMENT | 422 | 등기부등본이 아님(원본 즉시 삭제) | 등기부등본(등기사항전부증명서)이 아닌 것 같아요. 다시 올려주세요. |
-| OCR_FAILED | 422 | 전체 판독 실패 | 서류를 읽지 못했어요. 밝은 곳에서 평평하게 찍거나 PDF로 올려주세요. |
+| NOT_REGISTRY_DOCUMENT | `GET /documents/{id}`의 `failureCode` | 등기부등본이 아님 | 등기부등본(등기사항전부증명서)이 아닌 것 같아요. 다시 올려주세요. |
+| OCR_FAILED | `GET /documents/{id}`의 `failureCode` | 전체 판독 실패 | 서류를 읽지 못했어요. 밝은 곳에서 평평하게 찍거나 PDF로 올려주세요. |
 | REQUIRED_FIELDS_MISSING | 422 | 발급일·주소·소유자 없이 분석 요청 | 필수 항목을 입력하면 분석할 수 있어요. |
 | HOUSING_ADDRESS_OUT_OF_RANGE | 422 | 서울 밖 직장 위치(지역추천 Tool 명세와 같은 이름) | 현재는 서울 지역만 지원해요. |
 | QUOTA_EXCEEDED | 429 | 비회원 세션 10회·IP 하루 30회, 회원 하루 50회 초과(`Retry-After`) | 비회원: 비회원은 질문을 10회까지 할 수 있어요. 로그인 후 계속 이용해주세요. / 회원: 오늘 질문 가능 횟수를 모두 사용했어요. 내일 다시 이용해주세요. |
 | INTERNAL_ERROR | 500 | 처리하지 못한 서버 오류 | 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요. |
-| RISK_ANALYSIS_FAILED | 500 | 위험분석 실패(원본 삭제) | 분석을 완료하지 못했습니다. 잠시 후 다시 시도해주세요. |
+| RISK_ANALYSIS_FAILED | `GET /documents/{id}`의 `failureCode` | 위험분석 실패(추출값 삭제) | 분석을 완료하지 못했습니다. 잠시 후 다시 시도해주세요. |
 | UPSTREAM_UNAVAILABLE | 503 | LLM·외부 API·Spring·DB·Valkey 응답 없음, 저장 데이터도 없음 | 지금은 이 정보를 가져올 수 없어요. 잠시 후 다시 시도해주세요. |
 | TIMEOUT | 504 (SSE error) | AI 작업 120초 초과 | 처리 시간이 길어져 작업을 멈췄어요. 다시 시도해주세요. |
 | AI_FAILED | 502 (SSE error) | AI 응답 실패 | 답변을 가져오지 못했습니다. 잠시 후 다시 시도해주세요. |
 | HTTP_ERROR | 위 표에 없는 상태(415 등) | 프레임워크가 위 코드에 대응하지 않는 상태로 응답할 때(Spring·FastAPI 공통) | 요청을 처리할 수 없습니다. |
+
+> [확인] jipge-ai 공통 오류 처리는 지금 입력 형식 오류를 `VALIDATION_ERROR`(422), 외부 API 실패를 `EXTERNAL_API_ERROR`(502)로 보낸다. 주소 검색(`GET /ai/v1/addresses`)도 이 코드를 쓴다. 위 표의 `VALIDATION_FAILED`·`UPSTREAM_UNAVAILABLE`(503)과 어느 쪽으로 맞출지 소민과 정한다.
 
 
 ---
@@ -331,3 +340,4 @@ sequenceDiagram
 | 2026-12-27 | v2.1 | 오류 코드 `OUT_OF_SERVICE_AREA`를 지역추천 Tool 명세(jipge-ai `housing_recommend_regions.md`)의 `HOUSING_ADDRESS_OUT_OF_RANGE`로 이름 변경, 설명을 '서울 밖 직장 위치'로 수정(jipge-ai #41) | 혜빈 / 미승인 |
 | 2026-12-27 | v2.1 | 위험분석 `analyze` 요청에서 `salePriceOverride?` 삭제. 매매가를 사용자에게 받지 않고 시세가 없으면 해당 항목을 판정에서 뺀다(REQ-043, jipge-ai #122) | 화영 / 미승인 |
 | 2026-12-31 | v2.1 | 턴 접수 내부 API(`POST /internal/v1/conversations/{id}/turns`) 201 응답에 `replayed`(boolean) 추가. FastAPI가 재전송을 구분해 AI를 다시 실행하지 않게 한다(NFR-029, jipge-ai #137) | 소민 / 미승인 |
+| 2027-01-01 | v2.1 | 등기부등본 API를 jipge-ai 구현에 맞춤. 주소 검색 `GET /ai/v1/addresses` 추가, 업로드에 주소 코드(`admCd`·`mtYn`·`bun`·`ji`)와 `dong?`·`ho?` 추가, 409 `DOCUMENT_NOT_EDITABLE` 추가, 추출·분석 실패는 HTTP 오류 대신 `GET`의 `failureCode`로 알림, 추출·분석 실행 이벤트와 `output` 형식 설명 추가, jipge-ai와 다른 오류 코드 이름 표시, 대화에서 시작한 분석의 결과 카드 저장(`inputComponentId?`, `components[]`) 반영, 보고서 조회 내부 API 시간 제한 2초 기입(#84, jipge-ai #61·#63·#67·#95·#121) | 화영 / 미승인 |
