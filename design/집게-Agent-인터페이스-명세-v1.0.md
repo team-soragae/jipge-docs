@@ -176,13 +176,13 @@ id: 1734400000000-0
 event: status
 data: {"phase":"PLANNING","message":"질문을 이해하고 있어요"}
 
-id: 1734400000500-0
-event: card
-data: {"componentId":"cmp_01JEXAMPLE","type":"RegionRecommendationCard","resultId":"res_01JEXAMPLE","schemaVersion":1,"props":{},"supersedes":[],"fallbackText":"강남구 추천 지역 3곳, 월세 60만 원 이하"}
-
 id: 1734400000800-0
 event: token
 data: {"text":"월세 60만 원 이하로 "}
+
+id: 1734400002500-0
+event: card
+data: {"componentId":"cmp_01JEXAMPLE","type":"RegionRecommendationCard","resultId":"res_01JEXAMPLE","schemaVersion":1,"props":{},"supersedes":[],"fallbackText":"강남구 추천 지역 3곳, 월세 60만 원 이하"}
 
 id: 1734400003000-0
 event: done
@@ -194,7 +194,8 @@ data: {"assistantMessageId":"msg_01JEXAMPLE","stateVersion":1}
 - [기존] 이벤트 `id`는 Valkey Streams 항목 ID다.
 - [기존] 장시간 작업은 3초 안에 첫 `status`를 보낸다(NFR-006).
 - [제안] 한 턴은 `done` 또는 `error` 중 **하나로만** 끝난다. 종료 이벤트 뒤에는 이벤트를 보내지 않고 연결을 닫는다.
-- [제안] 결과 카드는 그 카드를 설명하는 `token`보다 먼저 보낸다. 화면은 카드를 먼저 그리고 설명을 이어 붙인다.
+- [제안] 카드는 답변 `token`을 모두 보낸 뒤, `done` 전에 보낸다. 화면도 답변 글 아래에 카드를 그린다. 카드가 여러 개면 만든 순서대로 보낸다.
+- [제안] 카드를 보내기 전에 턴이 실패하면, 이미 만든 카드를 보낸 뒤 `error`를 보낸다. 같은 카드가 다시 올 수 있으므로 화면은 같은 `componentId`를 한 번만 그린다.
 - [제안] `done`은 Spring 완료 보고(⑬)가 성공한 뒤에만 보낸다. 그래서 `done.stateVersion`은 저장된 값이다.
 
 ### 4.3 card 표시와 결과 조회 시점
@@ -366,3 +367,4 @@ React·Spring 코드가 이 모양에 맞춰 만들어지므로, 나중에 바�
 | 2026-12-22 | v1.0 | ConditionInputCard 내용에 거래 유형(전세·월세, `conditions.housing.rentTypes`) 추가. 상태 설계서 3.2절과 맞춤 | 소민 / 미승인 |
 | 2026-12-24 | v1.0 | RiskReviewCard 활성 규칙을 서류 상태 조회에서 결과 카드 유무로 바꾸고(6.3절, 8절), `props.documentId`가 처음에는 `null`임을 적음(6.2절). OCR·위험분석 설계서 2.4·2.5절(docs#57) 반영 | 소민 / 미승인 |
 | 2026-12-31 | v1.0 | 같은 `clientMessageId` 재전송이면 AI를 다시 실행하지 않고, 이벤트가 없으면 503으로 응답하는 규칙 추가. Spring 턴 접수 응답의 `replayed`로 구분(3.1절, 8.2절, jipge-ai #137) | 소민 / 미승인 |
+| 2027-01-02 | v1.0 | 4.1절 예시와 4.2절: 카드를 답변 `token`보다 먼저 보내던 순서를 `token` 뒤, `done` 앞으로 변경. 실패한 턴의 카드 전송 규칙 추가. 사용자가 답변 글을 먼저 읽고 카드를 보게 하기 위함 | 소민 / 미승인 |
