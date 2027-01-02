@@ -157,7 +157,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 채팅 결과 카드 저장 | [결정] 입력 카드가 딸린 AI 메시지에 결과 카드를 붙이고, 새 턴·메시지는 만들지 않는다. 카드를 붙일 수 없으면 카드만 생략(9.4절). Agent(소민)·Spring(현식) 동의 | 현식 |
 | 완료 직후 결과 카드 표시 | [결정] `done`을 받으면 대화 메시지를 다시 조회해 결과 카드를 받는다(9.4절) | 용현 |
-| `shownResults` 반영 | [결정] 턴 시작 때 ACTIVE `RiskReportCard`를 합쳐 보낸다. 같은 `componentId`는 한 번만, `stateVersion`은 카드가 붙은 메시지를 만든 턴의 값(9.4절). 명세·백엔드 반영은 현식 | 현식 |
+| `shownResults` 반영 | [결정] 턴 시작 때 ACTIVE `RiskReportCard`를 합쳐 보낸다. 같은 `componentId`는 한 번만, `stateVersion`은 카드가 붙은 메시지를 만든 턴의 값(9.4절). 백엔드 구현과 API 명세·상태 설계서 반영 완료(#90) | 현식·소민 |
 | 위험분석 시작 Task | [결정] `START_RISK_ANALYSIS` 추가, 회원 전용, Tool 없이 입력 카드만 보내기. Agent가 고르고 Runtime이 채우는 기존 경로(Agent 인터페이스 명세 6절)를 쓴다 | 소민 |
 | 입력 카드 활성 규칙 | [결정] 다시 열 때 결과 카드 유무로 정하는 규칙(2.4절)을 Agent 인터페이스 명세 6.3절에 반영했다(docs#66) | 소민 |
 | 답변 규칙 위치 | [결정] jipge-ai `docs/agent/prompt-policy.md` 5절 "위험분석" 조각에 넣는다(2.3절) | 화영 |
@@ -597,7 +597,7 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
 
 ### 9.4 카드 생성 시점 [제안]
 
-> 구현 상태(2027-01-01): 입력 카드에서 시작한 분석은 결과 카드를 그 카드가 있는 메시지에 저장한다(jipge-ai #63, jipge-backend). Card Adapter(`props`·`fallbackText`)는 jipge-ai `contract/risk/report_card.py`에 있다. 도메인은 `app/agent`를 import할 수 없어 위험분석 도메인에 둔다(jipge-ai #65). Agent가 입력 카드를 보내는 부분(`START_RISK_ANALYSIS`)은 아직 연결하지 않았다.
+> 구현 상태(2027-01-02): 입력 카드에서 시작한 분석은 결과 카드를 그 카드가 있는 메시지에 저장한다(jipge-ai #63, jipge-backend). Card Adapter(`props`·`fallbackText`)는 jipge-ai `contract/risk/report_card.py`에 있다. 도메인은 `app/agent`를 import할 수 없어 위험분석 도메인에 둔다(jipge-ai #65). Agent는 `START_RISK_ANALYSIS`에서 입력 카드를 보낸다(jipge-ai #179).
 
 - 결과 카드는 "분석 진행" 실행이 끝날 때 한 번 만든다. 입력 카드에서 시작했으면(`inputComponentId`) 그 카드가 있는 메시지에 붙인다(API 명세 `POST …/analyze`).
 - 보고서 질문(`ASK_RISK_REPORT`)에서는 P0 기준으로 카드를 다시 보내지 않고 설명만 한다.
@@ -614,7 +614,7 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
   - [결정] Agent가 분석 뒤에도 보고서를 찾을 수 있게 `state.shownResults`에 결과 카드를 넣는다. 실행 완료 보고 때 `state`를 직접 고치면 동시에 돌던 턴의 완료 보고가 덮어쓸 수 있으므로, Spring이 턴을 시작할 때(턴 접수 응답) 그 대화의 ACTIVE `RiskReportCard`를 `shownResults`에 합쳐 보낸다(현식 제안, 소민 동의).
     - 다른 보고서 카드끼리는 서로 대체하지 않고 쌓는다. 같은 카드(`componentId`)는 두 번 넣지 않는다.
     - 이 항목의 `stateVersion`은 결과 카드가 붙은 AI 메시지를 만든 턴의 값이다.
-    - 백엔드는 구현됐다. API 명세·상태 설계서 반영은 현식이 한다.
+    - 백엔드에 구현했고, API 명세와 상태 설계서 7.1절에 반영했다(#90).
 
 ### 9.5 고지 문구 [제안]
 
@@ -664,7 +664,7 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
 - 법령 검색만 실패하면 보고서로 답하고 관련 법령을 찾지 못했다고 안내한다. 보고서를 받지 못하면 보고서 내용을 답하지 않는다.
 - 답변 규칙은 jipge-ai `docs/agent/prompt-policy.md` 5.1절에 둔다.
 
-> 구현 상태(2027-01-01): `contract_get_report`와 `contract_search_law`는 jipge-ai에 구현했다(#67). Agent의 `ASK_RISK_REPORT` 연결은 남았다.
+> 구현 상태(2027-01-02): `contract_get_report`와 `contract_search_law`를 구현했고(jipge-ai #67), Agent의 `ASK_RISK_REPORT`에 연결했다(jipge-ai #181).
 
 ## 11. 저장·폐기·개인정보
 
@@ -737,8 +737,6 @@ D-21과 정책정의서 8절의 항목이다. key는 API `fields[].key` 값이�
 | 다중주택 거래가 시세 표(단독/다가구)에 들어오는지 | 혜빈 | 7.1.1 |
 | 실제 시세 표로 유형별 시세 없음 비율 확인(연립·다세대, 단독·다가구가 같은 구까지 가도 부족한지) | 혜빈·화영 | 7.1 |
 | 운영 암호화 키 생성·컨테이너 전달, Valkey 비밀번호·볼륨 권한 확인(혜빈), 암호화 방침 정책서 반영(현식·화영) | 혜빈·현식·화영 | 11.1 |
-| `shownResults` 합치기: 백엔드는 구현됨. API 명세·상태 설계서 반영이 남음 | 현식 | 9.4 |
-| Agent 연결: 입력 카드 보내기(`START_RISK_ANALYSIS`), 보고서 질문 답변(`ASK_RISK_REPORT`) | 소민 | 9.4, 10 |
 
 ## 14. 변경 이력
 
