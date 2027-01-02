@@ -181,7 +181,7 @@ Agent(LLM)에는 분석 실행 Tool을 주지 않는다. 분석은 이 버튼 AP
 | 요청 `input` | 'FastAPI 공개 API > input 형식'과 같다. `message`는 공백이 아닌 `text` 필수, `onboarding`·`action`은 정수 `expectedStateVersion` 필수. 아니면 422 |
 | 응답 `turnToken` | 완료·실패 보고 때 보낼 턴 토큰 |
 | 응답 `profile` | 판정용 주거 프로필. 프로필이 없으면 `null` |
-| 응답 `stateVersion`·`state` | 현재 조건 버전과 대화 상태. 완료 보고의 `baseStateVersion`으로 돌려준다 |
+| 응답 `stateVersion`·`state` | 현재 조건 버전과 대화 상태. 완료 보고의 `baseStateVersion`으로 돌려준다. `state`는 저장된 `state`의 `shownResults`에 그 대화의 `ACTIVE` `RiskReportCard`를 합쳐 준다. 같은 `componentId`는 한 번만 넣고, 저장된 `state`는 바꾸지 않는다(상태 설계서 7.1절) |
 | 응답 `recentMessages` | 방금 접수한 턴을 뺀 최근 5턴의 메시지, 오래된 순. `[{ role, content, status, components: [{ componentId, type, status, resultId, fallbackText }] }]`. 카드는 요약 필드만 담는다(상태 설계서 7절) |
 
 같은 대화에 시작 후 150초가 지나지 않은 `RUNNING` 턴이 있으면 409 `TURN_IN_PROGRESS`, 150초가 지났으면 그 턴을 `INTERRUPTED`로 바꾸고 새 턴을 접수한다(상태 설계서 4.2절).
@@ -331,3 +331,4 @@ sequenceDiagram
 | 2026-12-27 | v2.1 | 오류 코드 `OUT_OF_SERVICE_AREA`를 지역추천 Tool 명세(jipge-ai `housing_recommend_regions.md`)의 `HOUSING_ADDRESS_OUT_OF_RANGE`로 이름 변경, 설명을 '서울 밖 직장 위치'로 수정(jipge-ai #41) | 혜빈 / 미승인 |
 | 2026-12-27 | v2.1 | 위험분석 `analyze` 요청에서 `salePriceOverride?` 삭제. 매매가를 사용자에게 받지 않고 시세가 없으면 해당 항목을 판정에서 뺀다(REQ-043, jipge-ai #122) | 화영 / 미승인 |
 | 2026-12-31 | v2.1 | 턴 접수 내부 API(`POST /internal/v1/conversations/{id}/turns`) 201 응답에 `replayed`(boolean) 추가. FastAPI가 재전송을 구분해 AI를 다시 실행하지 않게 한다(NFR-029, jipge-ai #137) | 소민 / 미승인 |
+| 2027-01-02 | v2.1 | 턴 접수 내부 API 응답 `state`에 위험분석 결과 카드를 `shownResults`로 합쳐 준다는 설명 추가. jipge-backend 구현과 맞춤(상태 설계서 7.1절, 위험분석 설계서 9.4절) | 소민 / 미승인 |
